@@ -36,9 +36,20 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 - Готово когда: `bun run dev` отдаёт 200 на `/`, `/api/session` и `/api/finance/*`, UI рисуется на 360px, запись через dev-прокси доходит до D1.
 - Проверено с холодного старта: порт 5173 свободен, процессов нет → `bun run dev` в чистом шелле → Vite 8.3.8 на `http://127.0.0.1:5173/`, слушает `%LOCALAPPDATA%\Programs\nodejs\node.exe`; `/` 200, `/src/client/main.tsx` 200, `/api/session` 200 (`local-preview`, `database: true`), `/api/finance/summary` 200; Ctrl+C → выход 0, процессов и слушателя нет; ошибка Vite → код 1.
 
+### Phase 10: 360px for Home, Tasker, Planner, Settings
+
+**Status:** complete
+
+- Цель: те же 360px RU/EN с длинным контентом для остальных вкладок; починить найденное.
+- Шаги:
+  1. Засеять длинные данные: заголовки до 200 символов, 10 тегов, заметки с длинным словом без пробелов, подзадача, событие, выполненная задача; шаблоны в localStorage.
+  2. Прогнать Chrome CDP на 360x900 по 4 вкладкам × RU/EN + режим «2 недели» в Planner: переполнение, обрезка (`overflow:hidden` + `scrollWidth > clientWidth`), табы.
+  3. Починить причины в `style.css`, повторить замер, посмотреть скриншоты.
+- Готово когда: `htmlScrollWidth` 360 на всех вкладках в обоих языках, 0 переполнений и 0 обрезок.
+
 ## Next Step
 
-Done: all phases complete (1–9). `8b7d9fb` verified live: 22 HTTP checks and 16 UI checks green, 360px clean in RU/EN. Await user merge/publish command.
+Done: all phases complete (1–10). `8b7d9fb` verified live: 22 HTTP checks and 16 UI checks green, 360px clean in RU/EN. Await user merge/publish command.
 
 ### Phase 1: Спека и данные
 
@@ -136,6 +147,7 @@ Done: all phases complete (1–9). `8b7d9fb` verified live: 22 HTTP checks and 1
 - Ruling (Final): фильтр категории в таблице добавлен в финале как Important-фикс без отдельного RED-теста (UI) — причина: требование Phase 3 было частично пропущено; цена: низкая, проверено typecheck+test+build.
 - Ruling (Phase 8): `bun run dev` снова упал (плагин Cloudflare фетчит `http://localhost/...` без порта), поэтому живую проверку делал на реальном Worker-коде + реальной D1 (Miniflare) за реальным HTTP, клиент — собранный `dist/client` — причина: те же роуты, мидлварь и SQL, отличается только рантайм; цена: workerd-специфика не проверена, но в коде финансов её нет.
 - Ruling (Phase 8): второй владелец в HTTP-проверке получает `sub` через документированный шов `createApp(authenticate)`, браузерный прогон идёт через настоящий `currentUser` (local-preview) — причина: local-preview — один фиксированный `sub`, иначе изоляцию не проверить; цена: шов тестовый, но гвард, мидлварь и SQL — настоящие.
+- Ruling (Phase 10): проверка 360px расширена на Home/Tasker/Planner/Settings по запросу пользователя, хотя `goal.md` Миссии 1 говорит только о финансах — причина: общие стили и общая навигация, дефекты видны на всех вкладках; цена: правки в общих классах `style.css` затрагивают и финансы (перепроверены).
 - Ruling (Phase 9): dev-сервер переведён на Node через `scripts/dev.ts` вместо Bun — причина: Bun подменяет модуль `undici` нативным шимом, чей `fetch` игнорирует `dispatcher`, и Miniflare не может достучаться до workerd; цена: на машине нужен Node 20+ (поставлен в `%LOCALAPPDATA%\Programs\nodejs`), `build`/`test` остались на Bun.
 
 ## Decisions Made

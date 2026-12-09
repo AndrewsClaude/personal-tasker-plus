@@ -141,9 +141,9 @@ ul.tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-directio
 .notes-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .seg.small button { min-height: 32px; padding: 6px 12px; font-size: 12px; }
 .notes-input { width: 100%; border: 1px solid #dfe2d2; border-radius: 12px; padding: 12px; font: inherit; min-height: 90px; resize: vertical; background: #fafbf5; color: inherit; }
-.notes-preview { border: 1px solid #dfe2d2; border-radius: 12px; padding: 12px; background: #fafbf5; font-size: 13px; min-height: 60px; }
+.notes-preview { border: 1px solid #dfe2d2; border-radius: 12px; padding: 12px; background: #fafbf5; font-size: 13px; min-height: 60px; overflow-wrap: anywhere; }
 .notes-preview .md-h { font-weight: 700; font-size: 14px; }
-.task-notes { font-size: 13px; color: #4c554a; background: #f6f7f0; border-radius: 10px; padding: 8px 10px; margin-top: 6px; }
+.task-notes { font-size: 13px; color: #4c554a; background: #f6f7f0; border-radius: 10px; padding: 8px 10px; margin-top: 6px; overflow-wrap: anywhere; }
 .task-notes .md-h { font-weight: 700; }
 .task-cat { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #3a5a82; }
 .task-cat.cat-personal { color: #2c7a44; }
@@ -346,10 +346,25 @@ section svg, .card svg { max-width: 100%; height: auto; display: block; }
 /* Goal rows: long "left" text must not squeeze the bar to zero width. */
 .progress-row.goal-progress { flex-wrap: wrap; }
 .progress-row.goal-progress .progress { flex: 1 1 100%; }
+/* Grid tracks must be allowed to shrink below their content width. */
+.planner-grid > * { min-width: 0; }
+.cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+
 @media (max-width: 380px) {
   main { padding: 12px 8px 56px; }
   section, .card { padding: 14px; }
   .tabs button { padding: 10px 6px; font-size: 12px; }
   .metric strong { font-size: 20px; }
   .form-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  /* Chip rows wrap instead of scrolling, so nothing is hidden. */
+  .chips { flex-wrap: wrap; overflow-x: visible; }
+  /* Four- and six-column chip grids do not fit 360px: use fewer columns. */
+  .quick { grid-template-columns: repeat(2, 1fr); }
+  .prio-grid { grid-template-columns: repeat(2, 1fr); }
+  .recur-grid { grid-template-columns: repeat(2, 1fr); }
+  .effort-grid { grid-template-columns: repeat(3, 1fr); }
+  /* Search field and sort select stack instead of squeezing each other. */
+  .search-row { flex-wrap: wrap; }
+  .search-row input { flex: 1 1 100%; min-width: 0; }
+  .search-row select { flex: 1 1 auto; max-width: 100%; }
 }

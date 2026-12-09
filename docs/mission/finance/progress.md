@@ -110,6 +110,14 @@
 - Проверено вживую: `bun run dev --port 5173` → `/` 200, `/src/client/main.tsx` 200, `/api/session` 200 (`local-preview`, `database: true`), `/api/finance/summary` 200; Chrome на 360px — секция «Финансы» рисуется, кошелёк 1234 сохранён через dev-прокси и виден в D1, тост «Кошелёк сохранён», переполнения нет (scrollWidth 360). Скриншот просмотрен.
 - `bun run typecheck` 0, `bun test` 42 pass / 0 fail, `bun run build` зелёный.
 
+### Phase 10 — 360px на остальных вкладках (2026-12-09, ПК)
+
+- Засеял длинный контент в локальную D1 через реальные роуты: 6 задач с заголовками до 200 символов, 10 тегов, заметки с длинным словом без пробелов, подзадача, событие, выполненная задача; шаблоны — в `localStorage`.
+- Первый прогон (360x900, Chrome CDP) нашёл дефекты: Home — кнопка «Календарь» в `.quick` (4 колонки) вылезала до 372; Tasker — `.prio-grid` (4), `.recur-grid` (3), `.effort-grid` (6), `.search-row` и `.chips`; Planner — карточка календаря 692px из-за `1fr` без `minmax(0, …)` и `min-width: auto` у grid-элементов; плюс `.task-notes` без `overflow-wrap` давал 510px внутри 172px.
+- Фиксы в `src/client/style.css`: `minmax(0, 1fr)` для `.cal-grid`, `min-width: 0` для детей `.planner-grid`, `overflow-wrap: anywhere` для `.task-notes`/`.notes-preview`; в медиа ≤380px — 2 колонки для `.quick`/`.prio-grid`/`.recur-grid`, 3 для `.effort-grid`, перенос `.chips`, стек `.search-row`.
+- Итог: Home, Tasker, Planner (месяц и «2 недели»), Settings — RU и EN: `htmlScrollWidth` 360, `bodyScrollWidth` 360, 0 переполнений, 0 обрезок, табы не обрезаны. Скриншоты просмотрены.
+- `bun run typecheck` 0, `bun test` 42 pass / 0 fail, `bun run build` зелёный.
+
 ### Phase 9 — cold start verification (2026-12-09, ПК)
 
 - Остановил dev-сервер и всё, что он породил: `node.exe` и `workerd.exe` завершены, на 5173 нет `LISTENING`.

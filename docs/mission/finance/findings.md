@@ -12,6 +12,14 @@
 
 _Пусто. Миссия ещё не запущена._
 
+## 2026-12-09 — Phase 10 (360px на всех вкладках)
+
+- `1fr` в grid — это `minmax(auto, 1fr)`, то есть минимум = min-content. Поэтому `.cal-grid` с 7 колонками раздувал карточку календаря до 692px, а grid-элементы `.planner-grid` не сжимались. Лечится `repeat(7, minmax(0, 1fr))` + `min-width: 0` у детей.
+- `.task-notes` не имел `overflow-wrap`, и длинное слово без пробелов давало `scrollWidth` 510 при `clientWidth` 172 — страница растягивалась до 584px на Tasker и Planner (там тоже список задач).
+- Сетки чипов с фиксированным числом колонок (`.quick` 4, `.prio-grid` 4, `.recur-grid` 3, `.effort-grid` 6) не влезают в 344px: на ≤380px — 2/2/2/3 колонки.
+- `.chips` со `overflow-x: auto` прятал часть фильтров; на ≤380px лучше перенос строк.
+- Проверка обрезки: элемент с `overflow-x: hidden|clip` и `scrollWidth > clientWidth` — так нашёлся `.task-notes` (обычный поиск по `getBoundingClientRect` его не видел, потому что переполнение было внутри блока с `overflow: visible`).
+
 ## 2026-12-09 — Phase 9 (dev server)
 
 - Корень падения `bun run dev`: Bun подменяет `undici` нативным модулем. Проверка: `require('undici').fetch.toString()` → `function fetch() { [native code] }`, `require.resolve('undici')` → `'undici'` (builtin).
