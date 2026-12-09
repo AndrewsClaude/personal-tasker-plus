@@ -12,6 +12,15 @@
 
 _Пусто. Миссия ещё не запущена._
 
+## 2026-12-09 — Phase 8 (live verification)
+
+- `bun run dev` блокирован и сейчас: `@cloudflare/vite-plugin` фетчит `http://localhost/__vite_plugin_cloudflare_get_export_types__` без порта → `ConnectionRefused`. Не лечится флагами CLI.
+- Рабочий способ живого прогона: `createApp` + `Miniflare.getD1Database('DB')` + `Bun.serve` на 127.0.0.1, статика из `dist/client`, `/api/*` → `app.fetch(req, env)`. Даёт реальные роуты, мидлварь, SQL и реальную D1.
+- Идентичность: без заголовка `x-test-user` работает настоящий `currentUser` → `local-preview` на loopback; заголовок — документированный шов `createApp(authenticate)` для второго владельца.
+- UI: React 19 контролируемые инпуты меняются только через нативный сеттер значения + `input`/`change` события; `select` — через `HTMLSelectElement.prototype`.
+- `ConfirmButton`: после первого клика текст кнопки становится текстом вопроса («Удалить запись?»), второй клик по ней же подтверждает.
+- В UI нет редактирования записей и целей — только создание и удаление.
+
 ## 2026-12-09 — Phase 6 (360px render)
 
 - Dev-обход: `bun run dev` падает на cloudflare-плагине (см. ниже), поэтому реальный рендер делал через `bun run build` + mock-сервер на dist + Chrome headless CDP (`Emulation.setDeviceMetricsOverride` 360x900).

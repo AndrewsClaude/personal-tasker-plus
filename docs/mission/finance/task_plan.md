@@ -14,9 +14,21 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 - Сделано: одна DDL-копия финансовых таблиц, общий `ownerOnly` для tasks и finance, PATCH без предварительного SELECT, общий `write()`/`send()`/`catLabel()` в UI, общие константы и тип `FinanceSummary`, удалён неиспользуемый `sumBy`.
 - Готово когда: typecheck, тесты и build зелёные, поведение то же.
 
+### Phase 8: live verification of the simplify pass
+
+**Status:** complete
+
+- Цель: доказать, что коммит `8b7d9fb` не сломал Миссию 1 — прогнать реальные потоки финансов вживую, а не только typecheck/тесты/билд.
+- Шаги:
+  1. Поднять приложение: реальный Worker-код + реальная D1 (Miniflare) за реальным HTTP, собранный клиент из `dist/client`.
+  2. HTTP-потоки владельцем: кошелёк, расход/доход, PATCH записи, цель, PATCH цели с `deadline: null`, удаление, лимит месяца.
+  3. Изоляция: второй владелец не видит чужие строки, не может править/удалять чужую цель; без входа — 401; чужой Origin — 403.
+  4. UI в Chrome (CDP) на 360px: кошелёк, добавление записи, создание цели, удаление записи и цели, RU/EN, замер переполнения.
+- Готово когда: все потоки зелёные, переполнения нет, найденные дефекты починены в этом же проходе.
+
 ## Next Step
 
-Done: all phases complete, 360px render proven in RU and EN, simplify pass done. Await user merge/publish command.
+Done: all phases complete (1–8). `8b7d9fb` verified live: 22 HTTP checks and 16 UI checks green, 360px clean in RU/EN. Await user merge/publish command.
 
 ### Phase 1: Спека и данные
 
@@ -112,6 +124,8 @@ Done: all phases complete, 360px render proven in RU and EN, simplify pass done.
 - Ruling (Phase 2): тесты контракта дописаны после скелета роутов из-за объёма — причина: 8 роутов за раз; цена: низкая, контракт покрыт 401/400/изоляцией/математикой.
 - Ruling (Phase 4): чарты — ручной SVG без новых зависимостей — причина: AGENTS запрещает тяжёлые либы без согласования + вес бандла; цена: больше кода, ноль зависимостей.
 - Ruling (Final): фильтр категории в таблице добавлен в финале как Important-фикс без отдельного RED-теста (UI) — причина: требование Phase 3 было частично пропущено; цена: низкая, проверено typecheck+test+build.
+- Ruling (Phase 8): `bun run dev` снова упал (плагин Cloudflare фетчит `http://localhost/...` без порта), поэтому живую проверку делал на реальном Worker-коде + реальной D1 (Miniflare) за реальным HTTP, клиент — собранный `dist/client` — причина: те же роуты, мидлварь и SQL, отличается только рантайм; цена: workerd-специфика не проверена, но в коде финансов её нет.
+- Ruling (Phase 8): второй владелец в HTTP-проверке получает `sub` через документированный шов `createApp(authenticate)`, браузерный прогон идёт через настоящий `currentUser` (local-preview) — причина: local-preview — один фиксированный `sub`, иначе изоляцию не проверить; цена: шов тестовый, но гвард, мидлварь и SQL — настоящие.
 
 ## Decisions Made
 
