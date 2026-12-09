@@ -3,6 +3,7 @@ import type {
   Effort,
   FinanceCategory,
   FinanceCurrency,
+  FxRates,
   MoneyGoal,
   MoneyGoalType,
   Priority,
@@ -90,6 +91,12 @@ const schema = [
     target_amount REAL NOT NULL,
     deadline TEXT,
     created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS fx_rates (
+    owner_sub TEXT PRIMARY KEY,
+    eur_rub REAL NOT NULL,
+    usd_rub REAL NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS transactions_owner_date ON transactions(owner_sub, txn_date DESC, id DESC)`,
@@ -300,6 +307,18 @@ export type MoneyGoalRow = {
   updated_at: number
 }
 
+export type FxRateRow = {
+  eur_rub: number
+  usd_rub: number
+  updated_at: number
+}
+
+export const mapFxRates = (row: FxRateRow): FxRates => ({
+  eurRub: row.eur_rub,
+  usdRub: row.usd_rub,
+  updatedAt: row.updated_at,
+})
+
 export const mapTransaction = (row: TransactionRow): Transaction => ({
   id: row.id,
   type: asEnum<TransactionType>(row.type, TRANSACTION_TYPES, 'expense'),
@@ -376,6 +395,16 @@ export function isValidWalletAmount(value: unknown): value is number {
     typeof value === 'number' &&
     Number.isFinite(value) &&
     value >= 0 &&
+    value <= MAX_AMOUNT
+  )
+}
+
+/** An FX rate (RUB per 1 unit of foreign currency): finite and above zero. */
+export function isValidFxRate(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value > 0 &&
     value <= MAX_AMOUNT
   )
 }

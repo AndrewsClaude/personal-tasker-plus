@@ -62,7 +62,18 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 
 ## Next Step
 
-Done: all phases complete (1–11). Mission 1 acceptance 1–5 verified live. Await user merge/publish command. `8b7d9fb` verified live: 22 HTTP checks and 16 UI checks green, 360px clean in RU/EN. Await user merge/publish command.
+Done: Phase 12 complete (FX rates + convert, user request). Local commit, no push/deploy.
+
+### Phase 12: курсы валют и конвертация (по запросу владельца)
+
+**Status:** complete
+
+- Цель: в Настройках задаются курсы (рубль — база), конвертация переписывает записи/кошелёк/цели из валюты в валюту.
+- Шаги:
+  1. TDD: `tests/financeFx.test.ts` (RED: нет роутов) → сервер (`fx_rates`, `GET/PUT /api/finance/fx`, `POST /api/finance/convert`, RUB — база, EUR↔USD через рубль) → GREEN.
+  2. Клиент: строки RU+EN, секция в Настройках (курсы + конвертация с двухшаговым подтверждением).
+  3. Проверки: `bun run typecheck` + `bun test` + `bun run build` + живой прогон (rates null → save 95/90 → convert пустой EUR→USD = 0/0/0, данные RUB целы; секция видна в RU).
+- Готово когда: typecheck/test/build зелёные, живой прогон подтверждает поведение.
 
 ### Phase 1: Спека и данные
 
@@ -161,6 +172,8 @@ Done: all phases complete (1–11). Mission 1 acceptance 1–5 verified live. Aw
 - Ruling (Phase 8): `bun run dev` снова упал (плагин Cloudflare фетчит `http://localhost/...` без порта), поэтому живую проверку делал на реальном Worker-коде + реальной D1 (Miniflare) за реальным HTTP, клиент — собранный `dist/client` — причина: те же роуты, мидлварь и SQL, отличается только рантайм; цена: workerd-специфика не проверена, но в коде финансов её нет.
 - Ruling (Phase 8): второй владелец в HTTP-проверке получает `sub` через документированный шов `createApp(authenticate)`, браузерный прогон идёт через настоящий `currentUser` (local-preview) — причина: local-preview — один фиксированный `sub`, иначе изоляцию не проверить; цена: шов тестовый, но гвард, мидлварь и SQL — настоящие.
 - Ruling (Phase 10): проверка 360px расширена на Home/Tasker/Planner/Settings по запросу пользователя, хотя `goal.md` Миссии 1 говорит только о финансах — причина: общие стили и общая навигация, дефекты видны на всех вкладках; цена: правки в общих классах `style.css` затрагивают и финансы (перепроверены).
+- Ruling (Phase 12, решение пользователя): явная конвертация по заданному курсу вместо запрета из goal.md — причина: переключать RUB/EUR/USD и видеть нули неудобно, владелец хочет пересчёт (пример: 104 500 ₽ → EUR при курсе 95); цена: действие необратимое, смягчено двухшаговым подтверждением и округлением до 2 знаков.
+- Ruling (Phase 12): курсы хранятся на сервере (таблица `fx_rates`), а не в localStorage — причина: данные общие для телефона и ПК, курсы должны совпадать везде; цена: нужен онлайн для сохранения.
 - Ruling (Phase 9): dev-сервер переведён на Node через `scripts/dev.ts` вместо Bun — причина: Bun подменяет модуль `undici` нативным шимом, чей `fetch` игнорирует `dispatcher`, и Miniflare не может достучаться до workerd; цена: на машине нужен Node 20+ (поставлен в `%LOCALAPPDATA%\Programs\nodejs`), `build`/`test` остались на Bun.
 
 ## Decisions Made

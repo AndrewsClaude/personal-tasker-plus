@@ -7,6 +7,7 @@ import type {
   FinanceCategory,
   FinanceCurrency,
   FinanceSummary,
+  FxRates,
   Priority,
   Recurrence,
   Session,
@@ -1255,6 +1256,153 @@ function FocusTimer({ lang, onDone }: { lang: Lang; onDone?: () => void }) {
 }
 
 /* ---------- finance ---------- */
+
+function FxSettings({ lang, enabled, online, notify }: {
+  lang: Lang
+  enabled: boolean
+  online: boolean
+  notify: (text: string) => void
+}) {
+  const s = STR[lang]
+  const [eurRub, setEurRub] = useState('')
+  const [usdRub, setUsdRub] = useState('')
+  const [hasRates, setHasRates] = useState(false)
+  const [from, setFrom] = useState<FinanceCurrency>('RUB')
+  const [to, setTo] = useState<FinanceCurrency>('EUR')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const disabled = !enabled || !online || busy
+
+  async function load() {
+    if (!enabled) return
+    try {
+      const { rates } = await request<{ rates: FxRates | null }>('/api/finance/fx')
+      if (rates) {
+        setEurRub(`${rates.eurRub}`)
+        setUsdRub(`${rates.usdRub}`)
+        setHasRates(true)
+      }
+    } catch {
+      /* keep empty inputs; saving will surface the error */
+    }
+  }
+
+  useEffect(() => {
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled])
+
+  async function save() {
+    const eur = Number(eurRub)
+    const usd = Number(usdRub)
+    if (!Number.isFinite(eur) || eur <= 0 || !Number.isFinite(usd) || usd <= 0) return
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await request('/api/finance/fx', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ eurRub: eur, usdRub: usd }),
+      })
+      setHasRates(true)
+      notify(s.fxSaved)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : s.reqFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function convert() {
+    if (busy || from === to) return
+    if (!hasRates) {
+      setError(s.fxMissing)
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await request('/api/finance/convert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to }),
+      })
+      notify(s.fxDone)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : s.reqFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const ratesOk =
+    Number.isFinite(Number(eurRub)) && Number(eurRub) > 0 &&
+    Number.isFinite(Number(usdRub)) && Number(usdRub) > 0
+  return (
+    <section aria-label={s.fxTitle}>
+      <h3 className="feat-title">{s.fxTitle}</h3>
+      <p className="hint">{s.fxDesc}</p>
+      <div className="form-grid">
+        <label>
+          {s.fxEurRub}
+          <input
+            type="number"
+            min={0}
+            value={eurRub}
+            disabled={disabled}
+            onChange={(e) => setEurRub(e.target.value)}
+          />
+        </label>
+        <label>
+          {s.fxUsdRub}
+          <input
+            type="number"
+            min={0}
+            value={usdRub}
+            disabled={disabled}
+            onChange={(e) => setUsdRub(e.target.value)}
+          />
+        </label>
+      </div>
+      <p>
+        <button disabled={disabled || !ratesOk} onClick={() => void save()}>
+          {s.fxSave}
+        </button>
+      </p>
+      <h3 className="feat-title">{s.fxConvertTitle}</h3>
+      <p className="hint">{s.fxConvertDesc}</p>
+      <div className="seg" role="group" aria-label={s.fxFrom}>
+        {FINANCE_CURRENCIES.map((c) => (
+          <button key={c} className={from === c ? 'active' : ''} disabled={disabled} onClick={() => setFrom(c)}>
+            {c}
+          </button>
+        ))}
+      </div>
+      <div className="seg" role="group" aria-label={s.fxTo}>
+        {FINANCE_CURRENCIES.map((c) => (
+          <button key={c} className={to === c ? 'active' : ''} disabled={disabled} onClick={() => setTo(c)}>
+            {c}
+          </button>
+        ))}
+      </div>
+      <p>
+        <ConfirmButton
+          idle={s.fxConvert}
+          ask={s.fxConfirm}
+          label={s.fxConvert}
+          disabled={disabled || from === to}
+          onConfirm={() => void convert()}
+        />
+      </p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </section>
+  )
+}
 
 function FinanceTab({ lang, enabled, online, notify }: {
   lang: Lang
@@ -2610,6 +2758,8 @@ function App() {
               </>
             )}
           </section>
+
+          <FxSettings lang={lang} enabled={enabled} online={online} notify={pushToast} />
 
           <section aria-label={s.features}>
             <h3 className="feat-title">{s.features}</h3>

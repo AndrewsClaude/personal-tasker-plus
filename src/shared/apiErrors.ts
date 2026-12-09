@@ -33,6 +33,9 @@ const ru = {
   badGoalType: 'Тип цели: накопление или лимит.',
   badTarget: 'Целевая сумма должна быть больше нуля.',
   badWallet: 'Некорректная сумма кошелька.',
+  badFxRate: 'Курс — число больше нуля.',
+  noFxRates: 'Сначала задайте курсы валют.',
+  badConvert: 'Конвертация: разные валюты RUB, EUR или USD.',
 }
 
 export type ApiStrings = typeof ru
@@ -70,6 +73,9 @@ const en: ApiStrings = {
   badGoalType: 'Goal type: saving or limit.',
   badTarget: 'Target amount must be greater than zero.',
   badWallet: 'Invalid wallet amount.',
+  badFxRate: 'Rate must be a number above zero.',
+  noFxRates: 'Set the exchange rates first.',
+  badConvert: 'Convert needs two different currencies: RUB, EUR or USD.',
 }
 
 export const API_STR: Record<ApiLang, ApiStrings> = { ru, en }

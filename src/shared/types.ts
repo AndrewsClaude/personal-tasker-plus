@@ -101,6 +101,13 @@ export type Wallet = {
   updatedAt: number
 }
 
+/** FX rates owned by one user. RUB is the base: 1 EUR costs eurRub RUB. */
+export type FxRates = {
+  eurRub: number
+  usdRub: number
+  updatedAt: number
+}
+
 export type MoneyGoal = {
   id: string
   title: string
