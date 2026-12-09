@@ -60,3 +60,13 @@
 - Fix в финале (Important): добавлен фильтр категории в таблицу финансов (требование Phase 3) — без RED-теста (UI), проверено `typecheck`+`test`+`build`.
 - Проверки финала: `typecheck` 0; `bun test` 42 pass / 0 fail / 294 expect; `bun run build` зелёный (296kB / gzip 90kB).
 - Коммиты локальные (5 фаз + финал будет), push/deploy не делались.
+
+### Lock-in (2026-12-09, ПК)
+
+- Репродукция приёмки с нуля: `typecheck` 0; `bun test` 42 pass / 0 fail / 294 expect; `bun run build` зелёный (296kB / gzip 90kB).
+- Приёмка 1: тест баланса 1000+100000−1500 + EUR-изоляция — pass.
+- Приёмка 2: лимит 20000, потрачено 5000, осталось 15000 — pass.
+- Приёмка 3: накопление 50000, прогресс 0.1 — pass.
+- Приёмка 4: 32 finance-ключа RU+EN без пропусков, `₽ Финансы` / `₽ Finance`, `finCat` 8/8 — pass.
+- Full dev (`cloudflare()` plugin) не стартует в песочнице (ConnectionRefused на internal export-types) — не чинилось, это env-блокер; fallback UI-only Vite на 127.0.0.1:5176 отдал 200 + title.
+- Push/deploy не делались.

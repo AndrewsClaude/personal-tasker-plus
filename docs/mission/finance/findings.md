@@ -12,6 +12,12 @@
 
 _Пусто. Миссия ещё не запущена._
 
+## 2026-12-09 — Lock-in (dev server)
+
+- Full `bun run dev` (cloudflare plugin) падает в песочнице: `fetchWorkerExportTypes` → ConnectionRefused на `http://localhost/__vite_plugin_cloudflare_get_export_types__`. Код не виноват, это env-сеть.
+- Fallback UI-only Vite (без cloudflare) на 127.0.0.1:5176 отдал 200 + title `Tasker · Цели, планы и дела`.
+- API-приёмка доказана через Miniflare-тесты (`finance.test.ts` 9 pass), UI-строки — через `STR` RU/EN.
+
 ## 2026-12-09 — Phase 1 (схема)
 
 - `ensureSchema` чинит старые БД схемой-батчем (CREATE IF NOT EXISTS), поэтому новые таблицы в `schema` уже мигрируют старые БД; дубли в `migrations` — safety-net, идемпотентны.
