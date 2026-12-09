@@ -332,3 +332,20 @@ html[data-theme='glass'] :focus-visible { outline-color: #f0abfc; }
   .task-actions { flex-direction: row; }
   .subtasks { margin-left: 0; }
 }
+/* ---------- finance 360px: no horizontal overflow ---------- */
+.tabs { overflow-x: auto; }
+.tabs button { flex: 1 0 auto; white-space: nowrap; }
+.metric { min-width: 0; overflow: hidden; }
+.metric strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.form-grid > * { min-width: 0; }
+.form-grid select, .form-grid input { width: 100%; max-width: 100%; }
+.inline-add input { min-width: 0; }
+section svg, .card svg { max-width: 100%; height: auto; display: block; }
+.task-title span:first-child { overflow-wrap: anywhere; }
+@media (max-width: 380px) {
+  main { padding: 12px 8px 56px; }
+  section, .card { padding: 14px; }
+  .tabs button { padding: 10px 6px; font-size: 12px; }
+  .metric strong { font-size: 20px; }
+  .form-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+}
