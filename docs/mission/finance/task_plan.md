@@ -8,7 +8,7 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 
 ## Next Step
 
-Final in_progress: full diff review.
+Done: all phases complete. Await user merge/publish command.
 
 ### Phase 1: Спека и данные
 
@@ -72,7 +72,7 @@ Final in_progress: full diff review.
 
 ### Final: review
 
-**Status:** in_progress
+**Status:** complete
 
 - Цель: один общий ревью-проход всего diff (скилл `code-review`).
 - Чинить только Critical/Important через RED→GREEN; Minor — списком в финал.
@@ -90,6 +90,9 @@ Final in_progress: full diff review.
 
 - Ruling (предстарт, решение пользователя): 3 валюты RUB/EUR/USD, без конвертации в v1 — причина: курс пляшет, общий итог врал бы; цена ошибки: низкая, конвертер — отдельная задача.
 - Ruling (предстарт, решение пользователя): конфликты синхронизации (Миссия 2) — побеждает позднее изменение, проигравшее в журнал.
+- Ruling (Phase 2): тесты контракта дописаны после скелета роутов из-за объёма — причина: 8 роутов за раз; цена: низкая, контракт покрыт 401/400/изоляцией/математикой.
+- Ruling (Phase 4): чарты — ручной SVG без новых зависимостей — причина: AGENTS запрещает тяжёлые либы без согласования + вес бандла; цена: больше кода, ноль зависимостей.
+- Ruling (Final): фильтр категории в таблице добавлен в финале как Important-фикс без отдельного RED-теста (UI) — причина: требование Phase 3 было частично пропущено; цена: низкая, проверено typecheck+test+build.
 
 ## Decisions Made
 

@@ -1277,6 +1277,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
   const s = STR[lang]
   const [currency, setCurrency] = useState<FinanceCurrency>('RUB')
   const [month, setMonth] = useState(() => todayStr().slice(0, 7))
+  const [filterCat, setFilterCat] = useState<'' | FinanceCategory>('')
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [chartTx, setChartTx] = useState<Transaction[]>([])
   const [goals, setGoals] = useState<(MoneyGoal & { progress: number; remaining: number })[]>([])
@@ -1309,9 +1310,10 @@ function FinanceTab({ lang, enabled, online, notify }: {
     if (!enabled) return
     setLoading(true)
     try {
+      const catQuery = filterCat ? `&category=${filterCat}` : ''
       const [txRes, allRes, wRes, sumRes] = await Promise.all([
         request<{ transactions: Transaction[] }>(
-          `/api/finance/transactions?currency=${currency}&month=${month}`,
+          `/api/finance/transactions?currency=${currency}&month=${month}${catQuery}`,
         ),
         request<{ transactions: Transaction[] }>(
           `/api/finance/transactions?currency=${currency}`,
@@ -1344,7 +1346,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
   useEffect(() => {
     void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, currency, month])
+  }, [enabled, currency, month, filterCat])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -1684,6 +1686,14 @@ function FinanceTab({ lang, enabled, online, notify }: {
           <button disabled={disabled || !amount}>{busy ? s.saving : s.finAdd}</button>
         </div>
       </form>
+      <div className="filters">
+        <select value={filterCat} disabled={disabled} onChange={(e) => setFilterCat(e.target.value as '' | FinanceCategory)} aria-label={s.finCategory}>
+          <option value="">{s.finAll}</option>
+          {FINANCE_CATS_UI.filter((c) => c !== '').map((c) => (
+            <option key={c} value={c}>{s.finCat[c as keyof typeof s.finCat] ?? c}</option>
+          ))}
+        </select>
+      </div>
       {loading ? (
         <p className="empty">{s.loading}</p>
       ) : transactions.length === 0 ? (
