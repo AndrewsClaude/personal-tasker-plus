@@ -8,7 +8,7 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 
 ## Next Step
 
-Phase 4 in_progress: charts + aggregates.
+Phase 5 in_progress: goals UI.
 
 ### Phase 1: Спека и данные
 
@@ -48,7 +48,7 @@ Phase 4 in_progress: charts + aggregates.
 
 ### Phase 4: Визуализация
 
-**Status:** in_progress
+**Status:** complete
 
 - Цель: карточки (доходы/расходы/остаток за месяц, по выбранной валюте), pie по категориям, bar по месяцам.
 - Шаги:
@@ -60,7 +60,7 @@ Phase 4 in_progress: charts + aggregates.
 
 ### Phase 5: Цели и лимиты
 
-**Status:** pending
+**Status:** in_progress
 
 - Цель: создание целей-накоплений и лимитов, прогресс-бары, статус «осталось до лимита» в текущем месяце.
 - Шаги:

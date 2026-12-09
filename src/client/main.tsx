@@ -28,6 +28,7 @@ import {
   type Lang,
 } from './lang'
 import { filterTasks, type ChipFilter } from './filterTasks'
+import { groupByCategory, groupByMonth, lastMonths } from './finance'
 import { parseInitialTab } from './pwa'
 import {
   applyServiceWorkerUpdate,
@@ -1277,6 +1278,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
   const [currency, setCurrency] = useState<FinanceCurrency>('RUB')
   const [month, setMonth] = useState(() => todayStr().slice(0, 7))
   const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [chartTx, setChartTx] = useState<Transaction[]>([])
   const [wallets, setWallets] = useState<Wallet[]>([])
   const [summary, setSummary] = useState<{
     base: number
@@ -1301,9 +1303,12 @@ function FinanceTab({ lang, enabled, online, notify }: {
     if (!enabled) return
     setLoading(true)
     try {
-      const [txRes, wRes, sumRes] = await Promise.all([
+      const [txRes, allRes, wRes, sumRes] = await Promise.all([
         request<{ transactions: Transaction[] }>(
           `/api/finance/transactions?currency=${currency}&month=${month}`,
+        ),
+        request<{ transactions: Transaction[] }>(
+          `/api/finance/transactions?currency=${currency}`,
         ),
         request<{ wallets: Wallet[] }>('/api/finance/wallets'),
         request<{
@@ -1316,6 +1321,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
         }>(`/api/finance/summary?currency=${currency}&month=${month}`),
       ])
       setTransactions(txRes.transactions)
+      setChartTx(allRes.transactions)
       setWallets(wRes.wallets)
       setSummary(sumRes)
       const current = wRes.wallets.find((w) => w.currency === currency)
@@ -1394,6 +1400,14 @@ function FinanceTab({ lang, enabled, online, notify }: {
     }
   }
 
+  const pieData = groupByCategory(transactions, 'expense')
+  const pieTotal = pieData.reduce((sum, d) => sum + d.total, 0)
+  const months6 = lastMonths(month, 6)
+  const barData = groupByMonth(chartTx, months6)
+  const barMax = Math.max(1, ...barData.flatMap((d) => [d.income, d.expense]))
+  const pieColors = ['#4caf50', '#ff9800', '#2196f3', '#e91e63', '#9c27b0', '#795548', '#607d8b', '#ffc107', '#009688']
+  let pieOffset = 25
+
   return (
     <section aria-label={s.tabFinance}>
       <div className="seg">
@@ -1419,6 +1433,67 @@ function FinanceTab({ lang, enabled, online, notify }: {
           <strong className="red">{summary ? summary.monthExpense.toLocaleString(LOCALE[lang]) : '—'}</strong>
           <span>{s.finExpense}</span>
         </div>
+      </div>
+      <div className="card">
+        <h3 className="form-sec">{s.finExpense} · {month}</h3>
+        {pieData.length === 0 ? (
+          <p className="hint">{s.finEmpty}</p>
+        ) : (
+          <>
+            <svg viewBox="0 0 42 42" width="140" height="140" role="img" aria-label={`${s.finExpense}: ${pieTotal.toLocaleString(LOCALE[lang])} ${currency}`}>
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="#eee" strokeWidth="8" />
+              {pieData.map((d, i) => {
+                const frac = pieTotal > 0 ? d.total / pieTotal : 0
+                const dash = `${frac * 100} 100`
+                const el = (
+                  <circle
+                    key={d.category || 'none'}
+                    cx="21"
+                    cy="21"
+                    r="15.9"
+                    fill="none"
+                    stroke={pieColors[i % pieColors.length]}
+                    strokeWidth="8"
+                    strokeDasharray={dash}
+                    strokeDashoffset={pieOffset}
+                  />
+                )
+                pieOffset -= frac * 100
+                return el
+              })}
+            </svg>
+            <ul className="tags">
+              {pieData.map((d, i) => (
+                <li key={d.category || 'none'} className="tag-mini">
+                  <span style={{ color: pieColors[i % pieColors.length] }}>●</span>{' '}
+                  {d.category === '' ? '—' : (s.finCat[d.category as keyof typeof s.finCat] ?? d.category)}: {d.total.toLocaleString(LOCALE[lang])} {currency}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <h3 className="form-sec" style={{ marginTop: 12 }}>6 {s.finMonth}: {s.finIncome} / {s.finExpense}</h3>
+        <svg viewBox="0 0 300 120" width="100%" height="120" role="img" aria-label={`6 ${s.finMonth}`}>
+          {barData.map((d, i) => {
+            const x = 10 + i * 48
+            const hI = Math.round((d.income / barMax) * 90)
+            const hE = Math.round((d.expense / barMax) * 90)
+            return (
+              <g key={d.month}>
+                <rect x={x} y={100 - hI} width={18} height={hI} fill="#4caf50" />
+                <rect x={x + 20} y={100 - hE} width={18} height={hE} fill="#f44336" />
+                <text x={x + 9} y={112} fontSize="8" textAnchor="middle">{d.month.slice(5)}</text>
+              </g>
+            )
+          })}
+        </svg>
+        <ul className="tags">
+          {barData.map((d) => (
+            <li key={d.month} className="tag-mini">
+              {d.month}: +{d.income.toLocaleString(LOCALE[lang])} / −{d.expense.toLocaleString(LOCALE[lang])} {currency}
+            </li>
+          ))}
+        </ul>
       </div>
       <div className="card form">
         <h3 className="form-sec">{s.finWallet}</h3>

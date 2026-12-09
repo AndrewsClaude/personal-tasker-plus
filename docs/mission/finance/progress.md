@@ -37,3 +37,10 @@
 - PWA: `PwaTab` + `TABS` расширены `finance`.
 - Проверки: `typecheck` 0; `bun test` 38 pass; `bun run build` зелёный (client 289kB, gzip 88kB).
 - Файлы: `src/client/lang.ts`, `src/client/pwa.ts`, `src/client/main.tsx`.
+
+### Phase 4 (2026-12-09, ПК)
+
+- Ruling: чарты — ручной SVG без новых зависимостей (AGENTS запрещает тяжёлые либы без согласования) — цена: больше кода, ноль веса в бандле.
+- Модуль `src/client/finance.ts` (sumBy/groupByCategory/groupByMonth/lastMonths) + `tests/financeCharts.test.ts` (3 pass).
+- UI: donut-pie расходов по категориям + bar 6 месяцев (доход/расход) + текстовые эквиваленты для доступности.
+- Проверки: `typecheck` 0; `bun test` 41 pass; `bun run build` зелёный (292kB / gzip 89kB).
