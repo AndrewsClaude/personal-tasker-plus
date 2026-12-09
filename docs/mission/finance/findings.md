@@ -12,6 +12,14 @@
 
 _Пусто. Миссия ещё не запущена._
 
+## 2026-12-09 — Phase 6 (360px render)
+
+- Dev-обход: `bun run dev` падает на cloudflare-плагине (см. ниже), поэтому реальный рендер делал через `bun run build` + mock-сервер на dist + Chrome headless CDP (`Emulation.setDeviceMetricsOverride` 360x900).
+- CDP-измерения: `documentElement.scrollWidth`, `getBoundingClientRect().right` для `section/.card/.metric/svg/li`, `tabs.scrollWidth` vs `clientWidth`, ширина `.goal-progress .progress`.
+- Дефект 1: 5 табов не влезали в 360px — горизонтальный скролл прятал «Настройки». Фикс: `flex-wrap: wrap`.
+- Дефект 2: длинный текст «Прогресс… Осталось…» сжимал прогресс-бар цели до 0 (в RU). Фикс: `.goal-progress` с переносом и баром 100%.
+- Итог: RU/EN — scrollWidth 360, overflowCount 0, tabsClipped false, прогресс-бары 218px.
+
 ## 2026-12-09 — Lock-in (dev server)
 
 - Full `bun run dev` (cloudflare plugin) падает в песочнице: `fetchWorkerExportTypes` → ConnectionRefused на `http://localhost/__vite_plugin_cloudflare_get_export_types__`. Код не виноват, это env-сеть.

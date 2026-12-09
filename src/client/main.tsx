@@ -1591,7 +1591,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
                       <span className="pill">{g.targetAmount.toLocaleString(LOCALE[lang])} {g.currency}</span>
                       {g.deadline && <span className="date">📅 {g.deadline}</span>}
                     </div>
-                    <div className="progress-row">
+                    <div className="progress-row goal-progress">
                       <div className="progress" role="progressbar" aria-valuenow={Math.round(g.progress * 100)} aria-valuemax={100}>
                         <span style={{ width: `${Math.round(g.progress * 100)}%` }} />
                       </div>

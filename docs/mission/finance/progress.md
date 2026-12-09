@@ -70,3 +70,12 @@
 - Приёмка 4: 32 finance-ключа RU+EN без пропусков, `₽ Финансы` / `₽ Finance`, `finCat` 8/8 — pass.
 - Full dev (`cloudflare()` plugin) не стартует в песочнице (ConnectionRefused на internal export-types) — не чинилось, это env-блокер; fallback UI-only Vite на 127.0.0.1:5176 отдал 200 + title.
 - Push/deploy не делались.
+
+### Phase 6 — 360px render (2026-12-09, ПК)
+
+- Обход блокера dev: собрал `bun run build`, поднял mock-сервер (dist + `/api/finance/*`) на 127.0.0.1:5199, прогнал Chrome headless через CDP с emulation 360x900.
+- Данные для стресса: суммы 1 234 567,89 RUB, расход 987 654,32, цели/лимиты с длинными названиями, остатком 9 012 345,68.
+- Первый рендер нашёл 2 дефекта (обрезка последнего таба + прогресс-бар цели сжат до 0 в RU). Исправлены в коде.
+- Финальный рендер RU и EN: `htmlScrollWidth` 360 == viewport, overflowCount 0, `tabsClipped` false, прогресс-бары 218px у обеих целей.
+- Файлы: `src/client/style.css` (табы переносятся, `.goal-progress`), `src/client/main.tsx` (класс строки цели).
+- Проверки: `bun run typecheck` 0; `bun test` 42 pass / 0 fail; `bun run build` зелёный (296kB / gzip 90kB).

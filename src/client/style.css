@@ -333,8 +333,9 @@ html[data-theme='glass'] :focus-visible { outline-color: #f0abfc; }
   .subtasks { margin-left: 0; }
 }
 /* ---------- finance 360px: no horizontal overflow ---------- */
-.tabs { overflow-x: auto; }
-.tabs button { flex: 1 0 auto; white-space: nowrap; }
+/* Five tabs do not fit on one 360px line: wrap them so none is clipped. */
+.tabs { flex-wrap: wrap; }
+.tabs button { flex: 1 1 auto; white-space: nowrap; }
 .metric { min-width: 0; overflow: hidden; }
 .metric strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .form-grid > * { min-width: 0; }
@@ -342,6 +343,9 @@ html[data-theme='glass'] :focus-visible { outline-color: #f0abfc; }
 .inline-add input { min-width: 0; }
 section svg, .card svg { max-width: 100%; height: auto; display: block; }
 .task-title span:first-child { overflow-wrap: anywhere; }
+/* Goal rows: long "left" text must not squeeze the bar to zero width. */
+.progress-row.goal-progress { flex-wrap: wrap; }
+.progress-row.goal-progress .progress { flex: 1 1 100%; }
 @media (max-width: 380px) {
   main { padding: 12px 8px 56px; }
   section, .card { padding: 14px; }

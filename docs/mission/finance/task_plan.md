@@ -8,7 +8,7 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 
 ## Next Step
 
-Done: all phases complete. Await user merge/publish command.
+Done: all phases complete, 360px render proven in RU and EN. Await user merge/publish command.
 
 ### Phase 1: Спека и данные
 
@@ -77,6 +77,17 @@ Done: all phases complete. Await user merge/publish command.
 - Цель: один общий ревью-проход всего diff (скилл `code-review`).
 - Чинить только Critical/Important через RED→GREEN; Minor — списком в финал.
 - Проверки: полный `bun run typecheck` + `bun test` + `bun run build`.
+
+### Phase 6: 360px render
+
+**Status:** complete
+
+- Цель: секция «Финансы» при 360px в RU и EN, с длинными суммами — без горизонтального скролла и без обрезки.
+- Шаги:
+  1. Собрать dev-обход: `bun run build` → mock-сервер на 127.0.0.1:5199 (dist + `/api/*`) → Chrome headless + CDP, emulation 360x900.
+  2. Измерить `scrollWidth/clientWidth`, прямоугольники `section/.card/.metric/svg/li`, `tabs.scrollWidth`, ширины прогресс-баров — в RU и EN.
+  3. Найденное чинить в коде, повторить замер, посмотреть скриншоты.
+- Готово когда: `htmlScrollWidth == 360`, overflowCount == 0, табы не обрезаны, прогресс-бары > 0 в обеих локалях.
 
 ## Errors Encountered
 
