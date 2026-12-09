@@ -79,3 +79,13 @@
 - Финальный рендер RU и EN: `htmlScrollWidth` 360 == viewport, overflowCount 0, `tabsClipped` false, прогресс-бары 218px у обеих целей.
 - Файлы: `src/client/style.css` (табы переносятся, `.goal-progress`), `src/client/main.tsx` (класс строки цели).
 - Проверки: `bun run typecheck` 0; `bun test` 42 pass / 0 fail; `bun run build` зелёный (296kB / gzip 90kB).
+
+### Phase 7 — simplify pass (2026-12-09, ПК)
+
+- Ревью diff `abdb283..HEAD` свежим взглядом. Поведение не менялось, кроме одного улучшения: удаление записи теперь тоже сбрасывает старую ошибку и уважает `busy`.
+- `src/worker/db.ts`: финансовые таблицы и индексы объявлены один раз (в `schema`), дубль в `migrations` удалён; пять enum-валидаторов свёрнуты в `isOneOf`; добавлен `isValidWalletAmount` вместо inline-проверки в роуте.
+- `src/worker/app.ts`: один middleware `ownerOnly` для `/api/tasks/*` и `/api/finance/*`; PATCH транзакции и цели без предварительного SELECT (`COALESCE` + `RETURNING`, для `deadline` — `CASE`); `totalsOf` вместо двух циклов; `isValidMonth` вынесен на уровень модуля.
+- `src/client/main.tsx`: `write()`/`send()` вместо пяти копий try/catch, `catLabel()` вместо четырёх кастов, общие `FINANCE_CURRENCIES`/`FINANCE_CATEGORIES` и тип `FinanceSummary`; удалены состояния `wallets` и `goals` (не читались).
+- `src/client/finance.ts`: удалён `sumBy` — в приложении не использовался.
+- Новый тест: PATCH цели с `deadline: null` очищает дедлайн и сохраняет остальные поля.
+- Итог: −256 / +186 строк, `bun run typecheck` 0, `bun test` 42 pass / 0 fail, `bun run build` зелёный.

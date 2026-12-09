@@ -6,7 +6,7 @@ import type {
   Effort,
   FinanceCategory,
   FinanceCurrency,
-  MoneyGoal,
+  FinanceSummary,
   Priority,
   Recurrence,
   Session,
@@ -15,6 +15,7 @@ import type {
   Transaction,
   Wallet,
 } from '../shared/types'
+import { FINANCE_CATEGORIES, FINANCE_CURRENCIES } from '../shared/types'
 import {
   LOCALE,
   STR,
@@ -1255,19 +1256,6 @@ function FocusTimer({ lang, onDone }: { lang: Lang; onDone?: () => void }) {
 
 /* ---------- finance ---------- */
 
-const FINANCE_CURRENCIES_UI: FinanceCurrency[] = ['RUB', 'EUR', 'USD']
-const FINANCE_CATS_UI: FinanceCategory[] = [
-  '',
-  'food',
-  'transport',
-  'housing',
-  'health',
-  'entertainment',
-  'shopping',
-  'salary',
-  'other',
-]
-
 function FinanceTab({ lang, enabled, online, notify }: {
   lang: Lang
   enabled: boolean
@@ -1280,21 +1268,11 @@ function FinanceTab({ lang, enabled, online, notify }: {
   const [filterCat, setFilterCat] = useState<'' | FinanceCategory>('')
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [chartTx, setChartTx] = useState<Transaction[]>([])
-  const [goals, setGoals] = useState<(MoneyGoal & { progress: number; remaining: number })[]>([])
   const [goalTitle, setGoalTitle] = useState('')
   const [goalType, setGoalType] = useState<'saving' | 'limit'>('saving')
   const [goalTarget, setGoalTarget] = useState('')
   const [goalDeadline, setGoalDeadline] = useState('')
-  const [wallets, setWallets] = useState<Wallet[]>([])
-  const [summary, setSummary] = useState<{
-    base: number
-    incomeTotal: number
-    expenseTotal: number
-    balance: number
-    monthIncome: number
-    monthExpense: number
-    goals: (MoneyGoal & { progress: number; remaining: number })[]
-  } | null>(null)
+  const [summary, setSummary] = useState<FinanceSummary | null>(null)
   const [loading, setLoading] = useState(false)
   const [amount, setAmount] = useState('')
   const [txnType, setTxnType] = useState<'income' | 'expense'>('expense')
@@ -1305,6 +1283,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const disabled = !enabled || !online || busy
+  const goalList = summary?.goals ?? []
 
   async function load() {
     if (!enabled) return
@@ -1319,21 +1298,13 @@ function FinanceTab({ lang, enabled, online, notify }: {
           `/api/finance/transactions?currency=${currency}`,
         ),
         request<{ wallets: Wallet[] }>('/api/finance/wallets'),
-        request<{
-          base: number
-          incomeTotal: number
-          expenseTotal: number
-          balance: number
-          monthIncome: number
-          monthExpense: number
-          goals: (MoneyGoal & { progress: number; remaining: number })[]
-        }>(`/api/finance/summary?currency=${currency}&month=${month}`),
+        request<FinanceSummary>(
+          `/api/finance/summary?currency=${currency}&month=${month}`,
+        ),
       ])
       setTransactions(txRes.transactions)
       setChartTx(allRes.transactions)
-      setWallets(wRes.wallets)
       setSummary(sumRes)
-      setGoals(sumRes.goals ?? [])
       const current = wRes.wallets.find((w) => w.currency === currency)
       setWalletInput(current ? `${current.baseAmount}` : '0')
     } catch (e) {
@@ -1348,17 +1319,36 @@ function FinanceTab({ lang, enabled, online, notify }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, currency, month, filterCat])
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault()
-    const value = Number(amount)
-    if (!Number.isFinite(value) || value <= 0 || busy) return
+  const send = (path: string, method: string, body: unknown) =>
+    request(path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+  /** One write: guard, clear error, run, then reload the tab data. */
+  async function write(action: () => Promise<unknown>, done?: () => void) {
+    if (busy) return
     setBusy(true)
     setError('')
     try {
-      await request('/api/finance/transactions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      await action()
+      done?.()
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : s.reqFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault()
+    const value = Number(amount)
+    if (!Number.isFinite(value) || value <= 0) return
+    void write(
+      () =>
+        send('/api/finance/transactions', 'POST', {
           type: txnType,
           amount: value,
           currency,
@@ -1366,92 +1356,55 @@ function FinanceTab({ lang, enabled, online, notify }: {
           date: date || todayStr(),
           comment: comment.trim(),
         }),
-      })
-      setAmount('')
-      setComment('')
-      notify(s.finSaved)
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : s.reqFailed)
-    } finally {
-      setBusy(false)
-    }
+      () => {
+        setAmount('')
+        setComment('')
+        notify(s.finSaved)
+      },
+    )
   }
 
-  async function saveWallet() {
+  function saveWallet() {
     const value = Number(walletInput)
-    if (!Number.isFinite(value) || value < 0 || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await request('/api/finance/wallets', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currency, baseAmount: value }),
-      })
-      notify(s.finWalletSaved)
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : s.reqFailed)
-    } finally {
-      setBusy(false)
-    }
+    if (!Number.isFinite(value) || value < 0) return
+    void write(
+      () => send('/api/finance/wallets', 'PUT', { currency, baseAmount: value }),
+      () => notify(s.finWalletSaved),
+    )
   }
 
-  async function remove(id: string) {
-    setBusy(true)
-    try {
-      await request(`/api/finance/transactions/${id}`, { method: 'DELETE' })
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : s.reqFailed)
-    } finally {
-      setBusy(false)
-    }
+  function remove(id: string) {
+    void write(() => request(`/api/finance/transactions/${id}`, { method: 'DELETE' }))
   }
 
-  async function createGoal(e: React.FormEvent) {
+  function createGoal(e: React.FormEvent) {
     e.preventDefault()
     const target = Number(goalTarget)
-    if (!goalTitle.trim() || !Number.isFinite(target) || target <= 0 || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await request('/api/finance/goals', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+    if (!goalTitle.trim() || !Number.isFinite(target) || target <= 0) return
+    void write(
+      () =>
+        send('/api/finance/goals', 'POST', {
           title: goalTitle.trim().slice(0, 200),
           type: goalType,
           currency,
           targetAmount: target,
           deadline: goalDeadline || null,
         }),
-      })
-      setGoalTitle('')
-      setGoalTarget('')
-      setGoalDeadline('')
-      notify(s.finGoalSaved)
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : s.reqFailed)
-    } finally {
-      setBusy(false)
-    }
+      () => {
+        setGoalTitle('')
+        setGoalTarget('')
+        setGoalDeadline('')
+        notify(s.finGoalSaved)
+      },
+    )
   }
 
-  async function removeGoal(id: string) {
-    setBusy(true)
-    try {
-      await request(`/api/finance/goals/${id}`, { method: 'DELETE' })
-      await load()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : s.reqFailed)
-    } finally {
-      setBusy(false)
-    }
+  function removeGoal(id: string) {
+    void write(() => request(`/api/finance/goals/${id}`, { method: 'DELETE' }))
   }
 
+  const catLabel = (c: string) =>
+    c === '' ? '—' : (s.finCat[c as keyof typeof s.finCat] ?? c)
   const pieData = groupByCategory(transactions, 'expense')
   const pieTotal = pieData.reduce((sum, d) => sum + d.total, 0)
   const months6 = lastMonths(month, 6)
@@ -1463,7 +1416,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
   return (
     <section aria-label={s.tabFinance}>
       <div className="seg">
-        {FINANCE_CURRENCIES_UI.map((c) => (
+        {FINANCE_CURRENCIES.map((c) => (
           <button key={c} className={currency === c ? 'active' : ''} onClick={() => setCurrency(c)}>
             {c}
           </button>
@@ -1518,7 +1471,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
               {pieData.map((d, i) => (
                 <li key={d.category || 'none'} className="tag-mini">
                   <span style={{ color: pieColors[i % pieColors.length] }}>●</span>{' '}
-                  {d.category === '' ? '—' : (s.finCat[d.category as keyof typeof s.finCat] ?? d.category)}: {d.total.toLocaleString(LOCALE[lang])} {currency}
+                  {catLabel(d.category)}: {d.total.toLocaleString(LOCALE[lang])} {currency}
                 </li>
               ))}
             </ul>
@@ -1577,11 +1530,11 @@ function FinanceTab({ lang, enabled, online, notify }: {
             <button disabled={disabled || !goalTitle.trim() || !goalTarget}>{busy ? s.saving : s.finCreateGoal}</button>
           </div>
         </form>
-        {goals.length === 0 ? (
+        {goalList.length === 0 ? (
           <p className="hint">{s.finNoGoals}</p>
         ) : (
           <ul className="tasks">
-            {goals.map((g) => (
+            {goalList.map((g) => (
               <li key={g.id} className="task">
                 <div className="task-main">
                   <div className="task-body">
@@ -1659,9 +1612,9 @@ function FinanceTab({ lang, enabled, online, notify }: {
           <label>
             {s.finCategory}
             <select value={category} disabled={disabled} onChange={(e) => setCategory(e.target.value as FinanceCategory)}>
-              {FINANCE_CATS_UI.map((c) => (
+              {FINANCE_CATEGORIES.map((c) => (
                 <option key={c || 'none'} value={c}>
-                  {c === '' ? '—' : (s.finCat[c as keyof typeof s.finCat] ?? c)}
+                  {catLabel(c)}
                 </option>
               ))}
             </select>
@@ -1689,8 +1642,8 @@ function FinanceTab({ lang, enabled, online, notify }: {
       <div className="filters">
         <select value={filterCat} disabled={disabled} onChange={(e) => setFilterCat(e.target.value as '' | FinanceCategory)} aria-label={s.finCategory}>
           <option value="">{s.finAll}</option>
-          {FINANCE_CATS_UI.filter((c) => c !== '').map((c) => (
-            <option key={c} value={c}>{s.finCat[c as keyof typeof s.finCat] ?? c}</option>
+          {FINANCE_CATEGORIES.filter((c) => c !== '').map((c) => (
+            <option key={c} value={c}>{catLabel(c)}</option>
           ))}
         </select>
       </div>
@@ -1713,7 +1666,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
                   </div>
                   <div className="task-meta">
                     <span className="pill">{t.type === 'income' ? s.finIncomeOpt : s.finExpenseOpt}</span>
-                    {t.category && <span className="pill">{s.finCat[t.category as keyof typeof s.finCat] ?? t.category}</span>}
+                    {t.category && <span className="pill">{catLabel(t.category)}</span>}
                     <span className="date">📅 {t.date}</span>
                     {t.comment && <span>{t.comment}</span>}
                   </div>

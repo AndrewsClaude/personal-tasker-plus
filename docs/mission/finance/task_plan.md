@@ -6,9 +6,17 @@ Branch: `mission/finance` (не `main`)
 Rules: `docs/mission/mission-rules.md` — непрерывное исполнение, TDD, Ruling
 на каждое отклонение, коммиты локальные по фазам, никакого push/deploy.
 
+### Phase 7: simplify pass
+
+**Status:** complete
+
+- Цель: ревью diff `abdb283..HEAD` свежим взглядом — убрать дубли и лишние случаи, без смены поведения.
+- Сделано: одна DDL-копия финансовых таблиц, общий `ownerOnly` для tasks и finance, PATCH без предварительного SELECT, общий `write()`/`send()`/`catLabel()` в UI, общие константы и тип `FinanceSummary`, удалён неиспользуемый `sumBy`.
+- Готово когда: typecheck, тесты и build зелёные, поведение то же.
+
 ## Next Step
 
-Done: all phases complete, 360px render proven in RU and EN. Await user merge/publish command.
+Done: all phases complete, 360px render proven in RU and EN, simplify pass done. Await user merge/publish command.
 
 ### Phase 1: Спека и данные
 

@@ -114,41 +114,6 @@ const migrations = [
   // before the ALTER above, and indexing a not-yet-added column fails the
   // whole batch, taking every data route down with a 500.
   `CREATE INDEX IF NOT EXISTS tasks_due_reminders ON tasks(reminder_sent_at) WHERE reminder_sent_at IS NULL`,
-  // Finance tables (Mission 1 Phase 1): CREATE IF NOT EXISTS is idempotent,
-  // so old databases without these tables heal via the schema batch above
-  // and this migration is a second safety net.
-  `CREATE TABLE IF NOT EXISTS transactions (
-    id TEXT PRIMARY KEY,
-    owner_sub TEXT NOT NULL,
-    type TEXT NOT NULL,
-    amount REAL NOT NULL,
-    currency TEXT NOT NULL,
-    category TEXT NOT NULL DEFAULT '',
-    txn_date TEXT NOT NULL,
-    comment TEXT NOT NULL DEFAULT '',
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS wallets (
-    owner_sub TEXT NOT NULL,
-    currency TEXT NOT NULL,
-    base_amount REAL NOT NULL DEFAULT 0,
-    updated_at INTEGER NOT NULL,
-    PRIMARY KEY (owner_sub, currency)
-  )`,
-  `CREATE TABLE IF NOT EXISTS money_goals (
-    id TEXT PRIMARY KEY,
-    owner_sub TEXT NOT NULL,
-    title TEXT NOT NULL,
-    type TEXT NOT NULL,
-    currency TEXT NOT NULL,
-    target_amount REAL NOT NULL,
-    deadline TEXT,
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
-  )`,
-  `CREATE INDEX IF NOT EXISTS transactions_owner_date ON transactions(owner_sub, txn_date DESC, id DESC)`,
-  `CREATE INDEX IF NOT EXISTS goals_owner ON money_goals(owner_sub, created_at DESC, id DESC)`,
 ]
 
 const ready = new WeakMap<D1Database, Promise<void>>()
@@ -364,46 +329,54 @@ export const mapMoneyGoal = (row: MoneyGoalRow): MoneyGoal => ({
   updatedAt: row.updated_at,
 })
 
+function isOneOf<T extends string>(
+  list: readonly T[],
+  value: unknown,
+): value is T {
+  return typeof value === 'string' && (list as readonly string[]).includes(value)
+}
+
 export function isValidFinanceCurrency(
   value: unknown,
 ): value is FinanceCurrency {
-  return (
-    typeof value === 'string' &&
-    (FINANCE_CURRENCIES as readonly string[]).includes(value)
-  )
+  return isOneOf(FINANCE_CURRENCIES, value)
 }
 
 export function isValidTransactionType(
   value: unknown,
 ): value is TransactionType {
-  return (
-    typeof value === 'string' &&
-    (TRANSACTION_TYPES as readonly string[]).includes(value)
-  )
+  return isOneOf(TRANSACTION_TYPES, value)
 }
 
 export function isValidMoneyGoalType(value: unknown): value is MoneyGoalType {
-  return (
-    typeof value === 'string' &&
-    (MONEY_GOAL_TYPES as readonly string[]).includes(value)
-  )
-}
-
-export function isValidFinanceAmount(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    value > 0 &&
-    value <= 1_000_000_000_000
-  )
+  return isOneOf(MONEY_GOAL_TYPES, value)
 }
 
 export function isValidFinanceCategory(
   value: unknown,
 ): value is FinanceCategory {
+  return isOneOf(FINANCE_CATEGORIES, value)
+}
+
+const MAX_AMOUNT = 1_000_000_000_000
+
+/** A transaction or goal amount: a finite number above zero. */
+export function isValidFinanceAmount(value: unknown): value is number {
   return (
-    typeof value === 'string' &&
-    (FINANCE_CATEGORIES as readonly string[]).includes(value)
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    value <= MAX_AMOUNT
+  )
+}
+
+/** A wallet base amount: a finite number of zero or more. */
+export function isValidWalletAmount(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= MAX_AMOUNT
   )
 }
 

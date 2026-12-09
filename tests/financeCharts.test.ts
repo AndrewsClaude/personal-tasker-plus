@@ -3,7 +3,6 @@ import {
   groupByCategory,
   groupByMonth,
   lastMonths,
-  sumBy,
 } from '../src/client/finance'
 import type { Transaction } from '../src/shared/types'
 
@@ -19,16 +18,6 @@ const tx = (
   createdAt: 0,
   updatedAt: 0,
   ...overrides,
-})
-
-test('sumBy separates income and expense', () => {
-  const list = [
-    tx({ id: '1', type: 'income', amount: 1000 }),
-    tx({ id: '2', type: 'expense', amount: 400 }),
-    tx({ id: '3', type: 'expense', amount: 100 }),
-  ]
-  expect(sumBy(list, 'income')).toBe(1000)
-  expect(sumBy(list, 'expense')).toBe(500)
 })
 
 test('groupByCategory totals expenses sorted desc', () => {

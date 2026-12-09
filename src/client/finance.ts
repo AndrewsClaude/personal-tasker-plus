@@ -3,14 +3,6 @@ import type { Transaction, TransactionType } from '../shared/types'
 export type CategoryTotal = { category: string; total: number }
 export type MonthTotal = { month: string; income: number; expense: number }
 
-export function sumBy(transactions: Transaction[], type: TransactionType): number {
-  let total = 0
-  for (const t of transactions) {
-    if (t.type === type) total += t.amount
-  }
-  return total
-}
-
 export function groupByCategory(
   transactions: Transaction[],
   type: TransactionType | 'all' = 'expense',

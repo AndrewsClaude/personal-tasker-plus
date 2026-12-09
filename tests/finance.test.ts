@@ -289,6 +289,29 @@ test('finance isolation: bob never sees alice records', async () => {
   expect(bobList.transactions).toEqual([])
 })
 
+test('goal patch keeps absent fields and clears an explicit null deadline', async () => {
+  const user = 'dave-goal-patch'
+  const created = await api('/api/finance/goals', user, 'POST', {
+    title: 'Отпуск',
+    type: 'saving',
+    currency: 'RUB',
+    targetAmount: 90000,
+    deadline: '2027-06-01',
+  })
+  expect(created.status).toBe(201)
+  const { goal } = (await created.json()) as { goal: { id: string } }
+  const patched = await api(`/api/finance/goals/${goal.id}`, user, 'PATCH', {
+    deadline: null,
+  })
+  expect(patched.status).toBe(200)
+  const body = (await patched.json()) as {
+    goal: { title: string; targetAmount: number; deadline: string | null }
+  }
+  expect(body.goal.title).toBe('Отпуск')
+  expect(body.goal.targetAmount).toBe(90000)
+  expect(body.goal.deadline).toBeNull()
+})
+
 test('finance balance matches manual calculation per currency', async () => {
   const user = 'carol-balance'
   expect(

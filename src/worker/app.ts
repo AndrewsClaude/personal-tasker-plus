@@ -19,6 +19,7 @@ import {
   isValidTags,
   isValidTime,
   isValidTransactionType,
+  isValidWalletAmount,
   mapMoneyGoal,
   mapTask,
   mapTransaction,
@@ -57,6 +58,20 @@ const msg = (c: LangReq, key: keyof ApiStrings): string =>
 const FULL_COLUMNS =
   'id, title, description, kind, due_date, due_time, completed, important, parent_id, created_at, updated_at, priority, effort, category, tags, notes, recurrence, reminder_time, time_start, time_end, completed_at'
 
+const isValidMonth = (v: unknown): v is string =>
+  typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)
+
+/** Sums transaction rows grouped by type into income/expense totals. */
+const totalsOf = (rows: { type: string; total: number }[]) => {
+  let income = 0
+  let expense = 0
+  for (const row of rows) {
+    if (row.type === 'income') income = row.total
+    if (row.type === 'expense') expense = row.total
+  }
+  return { income, expense }
+}
+
 /** Tests inject identities; production always uses the Freebuff SDK. */
 export function createApp(authenticate: Authenticate = currentUser) {
   const app = new Hono<AppContext>()
@@ -84,7 +99,9 @@ export function createApp(authenticate: Authenticate = currentUser) {
     }),
   )
 
-  app.use('/api/tasks/*', async (c, next) => {
+  // Owner-only guard shared by every data route: session, same-origin
+  // writes, database present, schema ready.
+  const ownerOnly: Handler<AppContext> = async (c, next) => {
     const user = await authenticate(c.req.raw, c.env)
     if (!user) return c.json({ error: msg(c, 'needAuth') }, 401)
     if (!['GET', 'HEAD'].includes(c.req.method)) {
@@ -92,13 +109,13 @@ export function createApp(authenticate: Authenticate = currentUser) {
       if (!origin || !isSameOriginRequest(c.req.raw, origin))
         return c.json({ error: msg(c, 'csrf') }, 403)
     }
-    if (!c.env.DB)
-      return c.json({ error: msg(c, 'noDb') }, 503)
+    if (!c.env.DB) return c.json({ error: msg(c, 'noDb') }, 503)
     await ensureSchema(c.env.DB)
     c.set('user', user)
     c.set('db', c.env.DB)
     await next()
-  })
+  }
+  app.use('/api/tasks/*', ownerOnly)
 
   app.get('/api/tasks', async (c) => {
     const result = await c
@@ -569,29 +586,12 @@ export function createApp(authenticate: Authenticate = currentUser) {
     return c.json({ ok: true })
   })
 
-  const financeAuth: Handler<AppContext> = async (c, next) => {
-    const user = await authenticate(c.req.raw, c.env)
-    if (!user) return c.json({ error: msg(c, 'needAuth') }, 401)
-    if (!['GET', 'HEAD'].includes(c.req.method)) {
-      const origin = appOrigin(c.req.raw, c.env)
-      if (!origin || !isSameOriginRequest(c.req.raw, origin))
-        return c.json({ error: msg(c, 'csrf') }, 403)
-    }
-    if (!c.env.DB) return c.json({ error: msg(c, 'noDb') }, 503)
-    await ensureSchema(c.env.DB)
-    c.set('user', user)
-    c.set('db', c.env.DB)
-    await next()
-  }
-  app.use('/api/finance/*', financeAuth)
+  app.use('/api/finance/*', ownerOnly)
 
   const TXN_COLUMNS =
     'id, type, amount, currency, category, txn_date, comment, created_at, updated_at'
   const GOAL_COLUMNS =
     'id, title, type, currency, target_amount, deadline, created_at, updated_at'
-
-  const isValidMonth = (v: unknown): v is string =>
-    typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)
 
   app.get('/api/finance/transactions', async (c) => {
     const owner = c.get('user').sub
@@ -705,12 +705,8 @@ export function createApp(authenticate: Authenticate = currentUser) {
       return c.json({ error: msg(c, 'badDate') }, 400)
     if (input.comment !== undefined && !isValidFinanceComment(input.comment))
       return c.json({ error: msg(c, 'badComment') }, 400)
-    const existing = await c
-      .get('db')
-      .prepare(`SELECT ${TXN_COLUMNS} FROM transactions WHERE id = ? AND owner_sub = ?`)
-      .bind(id, owner)
-      .first<TransactionRow>()
-    if (!existing) return c.json({ error: msg(c, 'notFound') }, 404)
+    // COALESCE keeps the old value for absent fields; RETURNING yields no row
+    // when the id is missing or belongs to someone else.
     const now = Date.now()
     const row = await c
       .get('db')
@@ -727,12 +723,12 @@ export function createApp(authenticate: Authenticate = currentUser) {
          RETURNING ${TXN_COLUMNS}`,
       )
       .bind(
-        (input.type as string | undefined) ?? existing.type,
-        (input.amount as number | undefined) ?? existing.amount,
-        (input.currency as string | undefined) ?? existing.currency,
-        (input.category as string | undefined) ?? existing.category,
-        (input.date as string | undefined) ?? existing.txn_date,
-        (input.comment as string | undefined) ?? existing.comment,
+        (input.type as string | undefined) ?? null,
+        (input.amount as number | undefined) ?? null,
+        (input.currency as string | undefined) ?? null,
+        (input.category as string | undefined) ?? null,
+        (input.date as string | undefined) ?? null,
+        (input.comment as string | undefined) ?? null,
         now,
         id,
         owner,
@@ -778,12 +774,7 @@ export function createApp(authenticate: Authenticate = currentUser) {
     if (!isValidFinanceCurrency(input.currency))
       return c.json({ error: msg(c, 'badCurrency') }, 400)
     const baseAmount = input.baseAmount
-    if (
-      typeof baseAmount !== 'number' ||
-      !Number.isFinite(baseAmount) ||
-      baseAmount < 0 ||
-      baseAmount > 1_000_000_000_000
-    )
+    if (!isValidWalletAmount(baseAmount))
       return c.json({ error: msg(c, 'badWallet') }, 400)
     const now = Date.now()
     await c
@@ -894,12 +885,7 @@ export function createApp(authenticate: Authenticate = currentUser) {
       !isValidDate(input.deadline)
     )
       return c.json({ error: msg(c, 'badDate') }, 400)
-    const existing = await c
-      .get('db')
-      .prepare(`SELECT ${GOAL_COLUMNS} FROM money_goals WHERE id = ? AND owner_sub = ?`)
-      .bind(id, owner)
-      .first<MoneyGoalRow>()
-    if (!existing) return c.json({ error: msg(c, 'notFound') }, 404)
+    // Absent fields keep their value; an explicit null deadline clears it.
     const now = Date.now()
     const row = await c
       .get('db')
@@ -909,17 +895,18 @@ export function createApp(authenticate: Authenticate = currentUser) {
           type = COALESCE(?, type),
           currency = COALESCE(?, currency),
           target_amount = COALESCE(?, target_amount),
-          deadline = ?,
+          deadline = CASE WHEN ? = 1 THEN ? ELSE deadline END,
           updated_at = ?
          WHERE id = ? AND owner_sub = ?
          RETURNING ${GOAL_COLUMNS}`,
       )
       .bind(
-        input.title === undefined ? existing.title : (input.title as string).trim(),
-        (input.type as string | undefined) ?? existing.type,
-        (input.currency as string | undefined) ?? existing.currency,
-        (input.targetAmount as number | undefined) ?? existing.target_amount,
-        input.deadline === undefined ? existing.deadline : ((input.deadline as string | null) ?? null),
+        input.title === undefined ? null : (input.title as string).trim(),
+        (input.type as string | undefined) ?? null,
+        (input.currency as string | undefined) ?? null,
+        (input.targetAmount as number | undefined) ?? null,
+        input.deadline === undefined ? 0 : 1,
+        (input.deadline as string | null | undefined) ?? null,
         now,
         id,
         owner,
@@ -960,12 +947,9 @@ export function createApp(authenticate: Authenticate = currentUser) {
       )
       .bind(owner, currency)
       .all<{ type: string; total: number }>()
-    let incomeTotal = 0
-    let expenseTotal = 0
-    for (const row of totals.results) {
-      if (row.type === 'income') incomeTotal = row.total
-      if (row.type === 'expense') expenseTotal = row.total
-    }
+    const { income: incomeTotal, expense: expenseTotal } = totalsOf(
+      totals.results,
+    )
     const monthTotals = await db
       .prepare(
         `SELECT type, COALESCE(SUM(amount), 0) AS total FROM transactions
@@ -973,12 +957,9 @@ export function createApp(authenticate: Authenticate = currentUser) {
       )
       .bind(owner, currency, useMonth)
       .all<{ type: string; total: number }>()
-    let monthIncome = 0
-    let monthExpense = 0
-    for (const row of monthTotals.results) {
-      if (row.type === 'income') monthIncome = row.total
-      if (row.type === 'expense') monthExpense = row.total
-    }
+    const { income: monthIncome, expense: monthExpense } = totalsOf(
+      monthTotals.results,
+    )
     const balance = base + incomeTotal - expenseTotal
     const goalsResult = await db
       .prepare(`SELECT ${GOAL_COLUMNS} FROM money_goals WHERE owner_sub = ? AND currency = ? ORDER BY created_at DESC LIMIT 500`)

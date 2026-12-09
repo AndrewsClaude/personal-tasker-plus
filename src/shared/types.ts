@@ -113,6 +113,25 @@ export type MoneyGoal = {
   updatedAt: number
 }
 
+export type MoneyGoalProgress = MoneyGoal & {
+  /** 0..1 */
+  progress: number
+  remaining: number
+}
+
+/** `GET /api/finance/summary` response for one currency. */
+export type FinanceSummary = {
+  currency: FinanceCurrency
+  month: string
+  base: number
+  incomeTotal: number
+  expenseTotal: number
+  balance: number
+  monthIncome: number
+  monthExpense: number
+  goals: MoneyGoalProgress[]
+}
+
 export const FINANCE_CURRENCIES: FinanceCurrency[] = ['RUB', 'EUR', 'USD']
 export const TRANSACTION_TYPES: TransactionType[] = ['income', 'expense']
 export const MONEY_GOAL_TYPES: MoneyGoalType[] = ['saving', 'limit']
