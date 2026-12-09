@@ -25,6 +25,14 @@ const ru = {
   notFound: 'Задача не найдена.',
   noParent: 'Родительская задача не найдена.',
   serverError: 'Что-то пошло не так. Попробуйте ещё раз.',
+  badAmount: 'Сумма должна быть больше нуля.',
+  badCurrency: 'Валюта: RUB, EUR или USD.',
+  badTxnType: 'Тип записи: доход или расход.',
+  badFinanceCategory: 'Некорректная категория.',
+  badComment: 'Комментарий до 500 символов.',
+  badGoalType: 'Тип цели: накопление или лимит.',
+  badTarget: 'Целевая сумма должна быть больше нуля.',
+  badWallet: 'Некорректная сумма кошелька.',
 }
 
 export type ApiStrings = typeof ru
@@ -54,6 +62,14 @@ const en: ApiStrings = {
   notFound: 'Task not found.',
   noParent: 'Parent task not found.',
   serverError: 'Something went wrong. Try again.',
+  badAmount: 'Amount must be greater than zero.',
+  badCurrency: 'Currency: RUB, EUR or USD.',
+  badTxnType: 'Entry type: income or expense.',
+  badFinanceCategory: 'Invalid category.',
+  badComment: 'Comment up to 500 characters.',
+  badGoalType: 'Goal type: saving or limit.',
+  badTarget: 'Target amount must be greater than zero.',
+  badWallet: 'Invalid wallet amount.',
 }
 
 export const API_STR: Record<ApiLang, ApiStrings> = { ru, en }

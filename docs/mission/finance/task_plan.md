@@ -8,7 +8,7 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 
 ## Next Step
 
-Phase 2 in_progress: TDD finance API routes.
+Phase 3 in_progress: finance UI tables + form.
 
 ### Phase 1: Спека и данные
 
@@ -24,7 +24,7 @@ Phase 2 in_progress: TDD finance API routes.
 
 ### Phase 2: API финансов
 
-**Status:** pending
+**Status:** complete
 
 - Цель: роуты `/api/finance/*` (транзакции CRUD, кошелёк get/set, цели CRUD, сводка: остаток + итоги месяца + прогресс целей).
 - Шаги:
@@ -36,7 +36,7 @@ Phase 2 in_progress: TDD finance API routes.
 
 ### Phase 3: Учёт — таблицы и ввод
 
-**Status:** pending
+**Status:** in_progress
 
 - Цель: секция «Финансы» в навигации, таблица транзакций, форма добавления, поле остатка кошелька.
 - Шаги:

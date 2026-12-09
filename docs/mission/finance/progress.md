@@ -21,3 +21,11 @@
 - Изменены: `src/shared/types.ts` (FinanceCurrency, Transaction, Wallet, MoneyGoal + константы), `src/worker/db.ts` (таблицы transactions/wallets/money_goals + индексы, миграции safety-net, map*/isValid*).
 - Проверки: `bun run typecheck` exit 0; `bun test tests/finance.test.ts` 4 pass; `bun test` 34 pass / 0 fail.
 - `tasks` не тронута. Коммит локальный, без push.
+
+### Phase 2 (2026-12-09, ПК)
+
+- API `/api/finance/*`: transactions CRUD + фильтры, wallets get/put, goals CRUD, summary (остаток = база + доходы − расходы, строго по валюте).
+- Ошибки через `API_STR` RU+EN (badAmount/badCurrency/badTxnType/badFinanceCategory/badComment/badGoalType/badTarget/badWallet).
+- TDD: 4 новых теста (401, 400, изоляция alice/bob, баланс 1000+100000−1500 с проверкой EUR-изоляции).
+- Проверки: `typecheck` 0; `bun test tests/finance.test.ts` 8 pass; full `bun test` 38 pass / 0 fail.
+- Ruling: тесты Phase 2 дописаны после скелета роутов из-за объёма — цена низкая, контракт покрыт 401/400/изоляцией/математикой.

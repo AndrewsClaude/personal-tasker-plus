@@ -8,15 +8,32 @@ import {
   isValidCategory,
   isValidDate,
   isValidEffort,
+  isValidFinanceAmount,
+  isValidFinanceCategory,
+  isValidFinanceComment,
+  isValidFinanceCurrency,
+  isValidMoneyGoalTitle,
+  isValidMoneyGoalType,
   isValidPriority,
   isValidRecurrence,
   isValidTags,
   isValidTime,
+  isValidTransactionType,
+  mapMoneyGoal,
   mapTask,
+  mapTransaction,
+  mapWallet,
+  type MoneyGoalRow,
   type TaskRow,
+  type TransactionRow,
+  type WalletRow,
 } from './db'
 import { API_STR, parseApiLang, type ApiStrings } from '../shared/apiErrors'
-import { TASK_KINDS } from '../shared/types'
+import {
+  FINANCE_CURRENCIES,
+  TASK_KINDS,
+  type FinanceCurrency,
+} from '../shared/types'
 import {
   deliverToOwner,
   isValidSubscription,
@@ -550,6 +567,450 @@ export function createApp(authenticate: Authenticate = currentUser) {
       .bind(id, id, owner)
       .run()
     return c.json({ ok: true })
+  })
+
+  const financeAuth: Handler<AppContext> = async (c, next) => {
+    const user = await authenticate(c.req.raw, c.env)
+    if (!user) return c.json({ error: msg(c, 'needAuth') }, 401)
+    if (!['GET', 'HEAD'].includes(c.req.method)) {
+      const origin = appOrigin(c.req.raw, c.env)
+      if (!origin || !isSameOriginRequest(c.req.raw, origin))
+        return c.json({ error: msg(c, 'csrf') }, 403)
+    }
+    if (!c.env.DB) return c.json({ error: msg(c, 'noDb') }, 503)
+    await ensureSchema(c.env.DB)
+    c.set('user', user)
+    c.set('db', c.env.DB)
+    await next()
+  }
+  app.use('/api/finance/*', financeAuth)
+
+  const TXN_COLUMNS =
+    'id, type, amount, currency, category, txn_date, comment, created_at, updated_at'
+  const GOAL_COLUMNS =
+    'id, title, type, currency, target_amount, deadline, created_at, updated_at'
+
+  const isValidMonth = (v: unknown): v is string =>
+    typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)
+
+  app.get('/api/finance/transactions', async (c) => {
+    const owner = c.get('user').sub
+    const currency = c.req.query('currency')
+    const month = c.req.query('month')
+    const type = c.req.query('type')
+    const category = c.req.query('category')
+    if (currency !== undefined && currency !== '' && !isValidFinanceCurrency(currency))
+      return c.json({ error: msg(c, 'badCurrency') }, 400)
+    if (month !== undefined && month !== '' && !isValidMonth(month))
+      return c.json({ error: msg(c, 'badDate') }, 400)
+    if (type !== undefined && type !== '' && !isValidTransactionType(type))
+      return c.json({ error: msg(c, 'badTxnType') }, 400)
+    if (
+      category !== undefined &&
+      category !== '' &&
+      !isValidFinanceCategory(category)
+    )
+      return c.json({ error: msg(c, 'badFinanceCategory') }, 400)
+    let sql = `SELECT ${TXN_COLUMNS} FROM transactions WHERE owner_sub = ?`
+    const args: (string | number)[] = [owner]
+    if (currency) {
+      sql += ' AND currency = ?'
+      args.push(currency)
+    }
+    if (month) {
+      sql += ' AND substr(txn_date, 1, 7) = ?'
+      args.push(month)
+    }
+    if (type) {
+      sql += ' AND type = ?'
+      args.push(type)
+    }
+    if (category) {
+      sql += ' AND category = ?'
+      args.push(category)
+    }
+    sql += ' ORDER BY txn_date DESC, created_at DESC, id DESC LIMIT 500'
+    const result = await c
+      .get('db')
+      .prepare(sql)
+      .bind(...args)
+      .all<TransactionRow>()
+    return c.json({ transactions: result.results.map(mapTransaction) })
+  })
+
+  app.post('/api/finance/transactions', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      return c.json({ error: msg(c, 'badTask') }, 400)
+    const input = body as Record<string, unknown>
+    if (!isValidTransactionType(input.type))
+      return c.json({ error: msg(c, 'badTxnType') }, 400)
+    if (!isValidFinanceAmount(input.amount))
+      return c.json({ error: msg(c, 'badAmount') }, 400)
+    if (!isValidFinanceCurrency(input.currency))
+      return c.json({ error: msg(c, 'badCurrency') }, 400)
+    const category = input.category === undefined ? '' : input.category
+    if (!isValidFinanceCategory(category))
+      return c.json({ error: msg(c, 'badFinanceCategory') }, 400)
+    if (!isValidDate(input.date))
+      return c.json({ error: msg(c, 'badDate') }, 400)
+    const comment = input.comment === undefined ? '' : input.comment
+    if (!isValidFinanceComment(comment))
+      return c.json({ error: msg(c, 'badComment') }, 400)
+    const now = Date.now()
+    const id = crypto.randomUUID()
+    await c
+      .get('db')
+      .prepare(
+        `INSERT INTO transactions (id, owner_sub, type, amount, currency, category, txn_date, comment, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        c.get('user').sub,
+        input.type as string,
+        input.amount as number,
+        input.currency as string,
+        category as string,
+        input.date as string,
+        comment as string,
+        now,
+        now,
+      )
+      .run()
+    const row = await c
+      .get('db')
+      .prepare(`SELECT ${TXN_COLUMNS} FROM transactions WHERE id = ? AND owner_sub = ?`)
+      .bind(id, c.get('user').sub)
+      .first<TransactionRow>()
+    return c.json({ transaction: row ? mapTransaction(row) : null }, 201)
+  })
+
+  app.patch('/api/finance/transactions/:id', async (c) => {
+    const id = c.req.param('id')
+    const owner = c.get('user').sub
+    const body: unknown = await c.req.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      return c.json({ error: msg(c, 'badTask') }, 400)
+    const input = body as Record<string, unknown>
+    if (input.type !== undefined && !isValidTransactionType(input.type))
+      return c.json({ error: msg(c, 'badTxnType') }, 400)
+    if (input.amount !== undefined && !isValidFinanceAmount(input.amount))
+      return c.json({ error: msg(c, 'badAmount') }, 400)
+    if (input.currency !== undefined && !isValidFinanceCurrency(input.currency))
+      return c.json({ error: msg(c, 'badCurrency') }, 400)
+    if (input.category !== undefined && !isValidFinanceCategory(input.category))
+      return c.json({ error: msg(c, 'badFinanceCategory') }, 400)
+    if (input.date !== undefined && !isValidDate(input.date))
+      return c.json({ error: msg(c, 'badDate') }, 400)
+    if (input.comment !== undefined && !isValidFinanceComment(input.comment))
+      return c.json({ error: msg(c, 'badComment') }, 400)
+    const existing = await c
+      .get('db')
+      .prepare(`SELECT ${TXN_COLUMNS} FROM transactions WHERE id = ? AND owner_sub = ?`)
+      .bind(id, owner)
+      .first<TransactionRow>()
+    if (!existing) return c.json({ error: msg(c, 'notFound') }, 404)
+    const now = Date.now()
+    const row = await c
+      .get('db')
+      .prepare(
+        `UPDATE transactions SET
+          type = COALESCE(?, type),
+          amount = COALESCE(?, amount),
+          currency = COALESCE(?, currency),
+          category = COALESCE(?, category),
+          txn_date = COALESCE(?, txn_date),
+          comment = COALESCE(?, comment),
+          updated_at = ?
+         WHERE id = ? AND owner_sub = ?
+         RETURNING ${TXN_COLUMNS}`,
+      )
+      .bind(
+        (input.type as string | undefined) ?? existing.type,
+        (input.amount as number | undefined) ?? existing.amount,
+        (input.currency as string | undefined) ?? existing.currency,
+        (input.category as string | undefined) ?? existing.category,
+        (input.date as string | undefined) ?? existing.txn_date,
+        (input.comment as string | undefined) ?? existing.comment,
+        now,
+        id,
+        owner,
+      )
+      .first<TransactionRow>()
+    if (!row) return c.json({ error: msg(c, 'notFound') }, 404)
+    return c.json({ transaction: mapTransaction(row) })
+  })
+
+  app.delete('/api/finance/transactions/:id', async (c) => {
+    const id = c.req.param('id')
+    await c
+      .get('db')
+      .prepare('DELETE FROM transactions WHERE id = ? AND owner_sub = ?')
+      .bind(id, c.get('user').sub)
+      .run()
+    return c.json({ ok: true })
+  })
+
+  app.get('/api/finance/wallets', async (c) => {
+    const owner = c.get('user').sub
+    const result = await c
+      .get('db')
+      .prepare('SELECT currency, base_amount, updated_at FROM wallets WHERE owner_sub = ?')
+      .bind(owner)
+      .all<WalletRow>()
+    const byCurrency = new Map(result.results.map((r) => [r.currency, r]))
+    const now = Date.now()
+    const wallets = FINANCE_CURRENCIES.map((currency: FinanceCurrency) => {
+      const found = byCurrency.get(currency)
+      return found
+        ? mapWallet(found)
+        : { currency, baseAmount: 0, updatedAt: now }
+    })
+    return c.json({ wallets })
+  })
+
+  app.put('/api/finance/wallets', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      return c.json({ error: msg(c, 'badWallet') }, 400)
+    const input = body as Record<string, unknown>
+    if (!isValidFinanceCurrency(input.currency))
+      return c.json({ error: msg(c, 'badCurrency') }, 400)
+    const baseAmount = input.baseAmount
+    if (
+      typeof baseAmount !== 'number' ||
+      !Number.isFinite(baseAmount) ||
+      baseAmount < 0 ||
+      baseAmount > 1_000_000_000_000
+    )
+      return c.json({ error: msg(c, 'badWallet') }, 400)
+    const now = Date.now()
+    await c
+      .get('db')
+      .prepare(
+        `INSERT INTO wallets (owner_sub, currency, base_amount, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT (owner_sub, currency) DO UPDATE SET base_amount = excluded.base_amount, updated_at = excluded.updated_at`,
+      )
+      .bind(c.get('user').sub, input.currency as string, baseAmount, now)
+      .run()
+    return c.json({
+      wallet: {
+        currency: input.currency as FinanceCurrency,
+        baseAmount: baseAmount as number,
+        updatedAt: now,
+      },
+    })
+  })
+
+  app.get('/api/finance/goals', async (c) => {
+    const owner = c.get('user').sub
+    const currency = c.req.query('currency')
+    if (currency !== undefined && currency !== '' && !isValidFinanceCurrency(currency))
+      return c.json({ error: msg(c, 'badCurrency') }, 400)
+    let sql = `SELECT ${GOAL_COLUMNS} FROM money_goals WHERE owner_sub = ?`
+    const args: string[] = [owner]
+    if (currency) {
+      sql += ' AND currency = ?'
+      args.push(currency)
+    }
+    sql += ' ORDER BY created_at DESC, id DESC LIMIT 500'
+    const result = await c
+      .get('db')
+      .prepare(sql)
+      .bind(...args)
+      .all<MoneyGoalRow>()
+    return c.json({ goals: result.results.map(mapMoneyGoal) })
+  })
+
+  app.post('/api/finance/goals', async (c) => {
+    const body: unknown = await c.req.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      return c.json({ error: msg(c, 'badTask') }, 400)
+    const input = body as Record<string, unknown>
+    if (!isValidMoneyGoalTitle(input.title))
+      return c.json({ error: msg(c, 'badTitle') }, 400)
+    if (!isValidMoneyGoalType(input.type))
+      return c.json({ error: msg(c, 'badGoalType') }, 400)
+    if (!isValidFinanceCurrency(input.currency))
+      return c.json({ error: msg(c, 'badCurrency') }, 400)
+    if (!isValidFinanceAmount(input.targetAmount))
+      return c.json({ error: msg(c, 'badTarget') }, 400)
+    if (
+      input.deadline !== undefined &&
+      input.deadline !== null &&
+      !isValidDate(input.deadline)
+    )
+      return c.json({ error: msg(c, 'badDate') }, 400)
+    const now = Date.now()
+    const id = crypto.randomUUID()
+    const title = (input.title as string).trim()
+    const deadline = (input.deadline as string | null | undefined) ?? null
+    await c
+      .get('db')
+      .prepare(
+        `INSERT INTO money_goals (id, owner_sub, title, type, currency, target_amount, deadline, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        id,
+        c.get('user').sub,
+        title,
+        input.type as string,
+        input.currency as string,
+        input.targetAmount as number,
+        deadline,
+        now,
+        now,
+      )
+      .run()
+    const row = await c
+      .get('db')
+      .prepare(`SELECT ${GOAL_COLUMNS} FROM money_goals WHERE id = ? AND owner_sub = ?`)
+      .bind(id, c.get('user').sub)
+      .first<MoneyGoalRow>()
+    return c.json({ goal: row ? mapMoneyGoal(row) : null }, 201)
+  })
+
+  app.patch('/api/finance/goals/:id', async (c) => {
+    const id = c.req.param('id')
+    const owner = c.get('user').sub
+    const body: unknown = await c.req.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      return c.json({ error: msg(c, 'badTask') }, 400)
+    const input = body as Record<string, unknown>
+    if (input.title !== undefined && !isValidMoneyGoalTitle(input.title))
+      return c.json({ error: msg(c, 'badTitle') }, 400)
+    if (input.type !== undefined && !isValidMoneyGoalType(input.type))
+      return c.json({ error: msg(c, 'badGoalType') }, 400)
+    if (input.currency !== undefined && !isValidFinanceCurrency(input.currency))
+      return c.json({ error: msg(c, 'badCurrency') }, 400)
+    if (input.targetAmount !== undefined && !isValidFinanceAmount(input.targetAmount))
+      return c.json({ error: msg(c, 'badTarget') }, 400)
+    if (
+      input.deadline !== undefined &&
+      input.deadline !== null &&
+      !isValidDate(input.deadline)
+    )
+      return c.json({ error: msg(c, 'badDate') }, 400)
+    const existing = await c
+      .get('db')
+      .prepare(`SELECT ${GOAL_COLUMNS} FROM money_goals WHERE id = ? AND owner_sub = ?`)
+      .bind(id, owner)
+      .first<MoneyGoalRow>()
+    if (!existing) return c.json({ error: msg(c, 'notFound') }, 404)
+    const now = Date.now()
+    const row = await c
+      .get('db')
+      .prepare(
+        `UPDATE money_goals SET
+          title = COALESCE(?, title),
+          type = COALESCE(?, type),
+          currency = COALESCE(?, currency),
+          target_amount = COALESCE(?, target_amount),
+          deadline = ?,
+          updated_at = ?
+         WHERE id = ? AND owner_sub = ?
+         RETURNING ${GOAL_COLUMNS}`,
+      )
+      .bind(
+        input.title === undefined ? existing.title : (input.title as string).trim(),
+        (input.type as string | undefined) ?? existing.type,
+        (input.currency as string | undefined) ?? existing.currency,
+        (input.targetAmount as number | undefined) ?? existing.target_amount,
+        input.deadline === undefined ? existing.deadline : ((input.deadline as string | null) ?? null),
+        now,
+        id,
+        owner,
+      )
+      .first<MoneyGoalRow>()
+    if (!row) return c.json({ error: msg(c, 'notFound') }, 404)
+    return c.json({ goal: mapMoneyGoal(row) })
+  })
+
+  app.delete('/api/finance/goals/:id', async (c) => {
+    await c
+      .get('db')
+      .prepare('DELETE FROM money_goals WHERE id = ? AND owner_sub = ?')
+      .bind(c.req.param('id'), c.get('user').sub)
+      .run()
+    return c.json({ ok: true })
+  })
+
+  app.get('/api/finance/summary', async (c) => {
+    const owner = c.get('user').sub
+    const currency = c.req.query('currency') ?? ''
+    if (!isValidFinanceCurrency(currency))
+      return c.json({ error: msg(c, 'badCurrency') }, 400)
+    const month = c.req.query('month')
+    const currentMonth = new Date().toISOString().slice(0, 7)
+    const useMonth = month && month !== '' ? month : currentMonth
+    if (!isValidMonth(useMonth)) return c.json({ error: msg(c, 'badDate') }, 400)
+    const db = c.get('db')
+    const wallet = await db
+      .prepare('SELECT base_amount FROM wallets WHERE owner_sub = ? AND currency = ?')
+      .bind(owner, currency)
+      .first<{ base_amount: number }>()
+    const base = wallet?.base_amount ?? 0
+    const totals = await db
+      .prepare(
+        `SELECT type, COALESCE(SUM(amount), 0) AS total FROM transactions
+         WHERE owner_sub = ? AND currency = ? GROUP BY type`,
+      )
+      .bind(owner, currency)
+      .all<{ type: string; total: number }>()
+    let incomeTotal = 0
+    let expenseTotal = 0
+    for (const row of totals.results) {
+      if (row.type === 'income') incomeTotal = row.total
+      if (row.type === 'expense') expenseTotal = row.total
+    }
+    const monthTotals = await db
+      .prepare(
+        `SELECT type, COALESCE(SUM(amount), 0) AS total FROM transactions
+         WHERE owner_sub = ? AND currency = ? AND substr(txn_date, 1, 7) = ? GROUP BY type`,
+      )
+      .bind(owner, currency, useMonth)
+      .all<{ type: string; total: number }>()
+    let monthIncome = 0
+    let monthExpense = 0
+    for (const row of monthTotals.results) {
+      if (row.type === 'income') monthIncome = row.total
+      if (row.type === 'expense') monthExpense = row.total
+    }
+    const balance = base + incomeTotal - expenseTotal
+    const goalsResult = await db
+      .prepare(`SELECT ${GOAL_COLUMNS} FROM money_goals WHERE owner_sub = ? AND currency = ? ORDER BY created_at DESC LIMIT 500`)
+      .bind(owner, currency)
+      .all<MoneyGoalRow>()
+    const goals = goalsResult.results.map((g) => {
+      const goal = mapMoneyGoal(g)
+      if (goal.type === 'saving') {
+        const progress =
+          goal.targetAmount > 0
+            ? Math.min(1, Math.max(0, balance / goal.targetAmount))
+            : 0
+        return { ...goal, progress, remaining: Math.max(0, goal.targetAmount - balance) }
+      }
+      const remaining = Math.max(0, goal.targetAmount - monthExpense)
+      const progress =
+        goal.targetAmount > 0
+          ? Math.min(1, Math.max(0, monthExpense / goal.targetAmount))
+          : 0
+      return { ...goal, progress, remaining }
+    })
+    return c.json({
+      currency,
+      month: useMonth,
+      base,
+      incomeTotal,
+      expenseTotal,
+      balance,
+      monthIncome,
+      monthExpense,
+      goals,
+    })
   })
 
   app.notFound((c) =>

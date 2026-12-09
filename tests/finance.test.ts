@@ -90,6 +90,21 @@ const call = (path: string, user?: string) =>
     },
     env,
   )
+const api = (
+  path: string,
+  user: string | undefined,
+  method: string,
+  body?: unknown,
+) =>
+  app.request(`https://finance-migrate.example.test${path}`, {
+    method,
+    headers: {
+      ...(user ? { 'test-user': user } : {}),
+      Origin: env.APP_ORIGIN!,
+      'Content-Type': 'application/json',
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }, env)
 
 test('old database gains finance tables on first touch', async () => {
   const list = await call('/api/tasks', 'alice')
@@ -195,4 +210,138 @@ test('finance mappers convert rows to typed objects', () => {
     createdAt: now,
     updatedAt: now,
   })
+})
+
+// Phase 2: finance API contract.
+test('finance routes require auth', async () => {
+  expect((await api('/api/finance/transactions?currency=RUB', undefined, 'GET')).status).toBe(401)
+  expect((await api('/api/finance/wallets', undefined, 'GET')).status).toBe(401)
+  expect((await api('/api/finance/goals', undefined, 'GET')).status).toBe(401)
+  expect((await api('/api/finance/summary?currency=RUB', undefined, 'GET')).status).toBe(401)
+  expect(
+    (
+      await api('/api/finance/transactions', undefined, 'POST', {
+        type: 'expense',
+        amount: 10,
+        currency: 'RUB',
+        date: '2026-12-01',
+      })
+    ).status,
+  ).toBe(401)
+})
+
+test('finance validation rejects bad amounts and currencies', async () => {
+  const badAmount = await api('/api/finance/transactions', 'alice', 'POST', {
+    type: 'expense',
+    amount: -5,
+    currency: 'RUB',
+    date: '2026-12-09',
+  })
+  expect(badAmount.status).toBe(400)
+  const badCurrency = await api('/api/finance/transactions', 'alice', 'POST', {
+    type: 'expense',
+    amount: 10,
+    currency: 'GBP',
+    date: '2026-12-09',
+  })
+  expect(badCurrency.status).toBe(400)
+  const badType = await api('/api/finance/transactions', 'alice', 'POST', {
+    type: 'transfer',
+    amount: 10,
+    currency: 'RUB',
+    date: '2026-12-09',
+  })
+  expect(badType.status).toBe(400)
+  const badGoal = await api('/api/finance/goals', 'alice', 'POST', {
+    title: 'X',
+    type: 'dream',
+    currency: 'RUB',
+    targetAmount: 100,
+  })
+  expect(badGoal.status).toBe(400)
+  const badTarget = await api('/api/finance/goals', 'alice', 'POST', {
+    title: 'X',
+    type: 'saving',
+    currency: 'RUB',
+    targetAmount: 0,
+  })
+  expect(badTarget.status).toBe(400)
+})
+
+test('finance isolation: bob never sees alice records', async () => {
+  const created = await api('/api/finance/transactions', 'alice', 'POST', {
+    type: 'income',
+    amount: 100,
+    currency: 'EUR',
+    category: 'salary',
+    date: '2026-12-02',
+    comment: 'alice only',
+  })
+  expect(created.status).toBe(201)
+  const body = (await created.json()) as { transaction: { id: string } }
+  const bobPatch = await api(`/api/finance/transactions/${body.transaction.id}`, 'bob', 'PATCH', {
+    comment: 'hijack',
+  })
+  expect(bobPatch.status).toBe(404)
+  const bobList = (await (
+    await api('/api/finance/transactions?currency=EUR', 'bob', 'GET')
+  ).json()) as { transactions: unknown[] }
+  expect(bobList.transactions).toEqual([])
+})
+
+test('finance balance matches manual calculation per currency', async () => {
+  const user = 'carol-balance'
+  expect(
+    (await api('/api/finance/wallets', user, 'PUT', { currency: 'RUB', baseAmount: 1000 })).status,
+  ).toBe(200)
+  expect(
+    (
+      await api('/api/finance/transactions', user, 'POST', {
+        type: 'income',
+        amount: 100000,
+        currency: 'RUB',
+        category: 'salary',
+        date: '2026-12-05',
+      })
+    ).status,
+  ).toBe(201)
+  expect(
+    (
+      await api('/api/finance/transactions', user, 'POST', {
+        type: 'expense',
+        amount: 1500,
+        currency: 'RUB',
+        category: 'food',
+        date: '2026-12-06',
+      })
+    ).status,
+  ).toBe(201)
+  // Other currency must not leak into RUB balance.
+  expect(
+    (
+      await api('/api/finance/transactions', user, 'POST', {
+        type: 'income',
+        amount: 50,
+        currency: 'EUR',
+        category: 'salary',
+        date: '2026-12-06',
+      })
+    ).status,
+  ).toBe(201)
+  const summary = (await (
+    await api('/api/finance/summary?currency=RUB&month=2026-12', user, 'GET')
+  ).json()) as {
+    base: number
+    incomeTotal: number
+    expenseTotal: number
+    balance: number
+    monthIncome: number
+    monthExpense: number
+  }
+  expect(summary.base).toBe(1000)
+  expect(summary.incomeTotal).toBe(100000)
+  expect(summary.expenseTotal).toBe(1500)
+  expect(summary.balance).toBe(1000 + 100000 - 1500)
+  expect(summary.monthIncome).toBe(100000)
+  expect(summary.monthExpense).toBe(1500)
 })
