@@ -26,9 +26,19 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
   4. UI в Chrome (CDP) на 360px: кошелёк, добавление записи, создание цели, удаление записи и цели, RU/EN, замер переполнения.
 - Готово когда: все потоки зелёные, переполнения нет, найденные дефекты починены в этом же проходе.
 
+### Phase 9: dev server on Node
+
+**Status:** complete
+
+- Цель: `bun run dev` стартует на этом ПК без обходов.
+- Причина: `@cloudflare/vite-plugin` → Miniflare → `undici.fetch(url, { dispatcher })`; встроенный undici в Bun игнорирует `dispatcher`, поэтому запрос уходит в `http://localhost:80` → `ConnectionRefused`.
+- Сделано: `scripts/dev.ts` (ищет Node и запускает `node node_modules/vite/bin/vite.js`, пробрасывает сигналы и код возврата), `dev` в `package.json` → `bun scripts/dev.ts`, заметка в `AGENTS.md`.
+- Готово когда: `bun run dev` отдаёт 200 на `/`, `/api/session` и `/api/finance/*`, UI рисуется на 360px, запись через dev-прокси доходит до D1.
+- Проверено с холодного старта: порт 5173 свободен, процессов нет → `bun run dev` в чистом шелле → Vite 8.3.8 на `http://127.0.0.1:5173/`, слушает `%LOCALAPPDATA%\Programs\nodejs\node.exe`; `/` 200, `/src/client/main.tsx` 200, `/api/session` 200 (`local-preview`, `database: true`), `/api/finance/summary` 200; Ctrl+C → выход 0, процессов и слушателя нет; ошибка Vite → код 1.
+
 ## Next Step
 
-Done: all phases complete (1–8). `8b7d9fb` verified live: 22 HTTP checks and 16 UI checks green, 360px clean in RU/EN. Await user merge/publish command.
+Done: all phases complete (1–9). `8b7d9fb` verified live: 22 HTTP checks and 16 UI checks green, 360px clean in RU/EN. Await user merge/publish command.
 
 ### Phase 1: Спека и данные
 
@@ -126,6 +136,7 @@ Done: all phases complete (1–8). `8b7d9fb` verified live: 22 HTTP checks and 1
 - Ruling (Final): фильтр категории в таблице добавлен в финале как Important-фикс без отдельного RED-теста (UI) — причина: требование Phase 3 было частично пропущено; цена: низкая, проверено typecheck+test+build.
 - Ruling (Phase 8): `bun run dev` снова упал (плагин Cloudflare фетчит `http://localhost/...` без порта), поэтому живую проверку делал на реальном Worker-коде + реальной D1 (Miniflare) за реальным HTTP, клиент — собранный `dist/client` — причина: те же роуты, мидлварь и SQL, отличается только рантайм; цена: workerd-специфика не проверена, но в коде финансов её нет.
 - Ruling (Phase 8): второй владелец в HTTP-проверке получает `sub` через документированный шов `createApp(authenticate)`, браузерный прогон идёт через настоящий `currentUser` (local-preview) — причина: local-preview — один фиксированный `sub`, иначе изоляцию не проверить; цена: шов тестовый, но гвард, мидлварь и SQL — настоящие.
+- Ruling (Phase 9): dev-сервер переведён на Node через `scripts/dev.ts` вместо Bun — причина: Bun подменяет модуль `undici` нативным шимом, чей `fetch` игнорирует `dispatcher`, и Miniflare не может достучаться до workerd; цена: на машине нужен Node 20+ (поставлен в `%LOCALAPPDATA%\Programs\nodejs`), `build`/`test` остались на Bun.
 
 ## Decisions Made
 

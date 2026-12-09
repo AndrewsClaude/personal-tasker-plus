@@ -100,3 +100,22 @@
 - Дефектов от `8b7d9fb` не найдено; правок кода не потребовалось.
 - Наблюдение (не дефект): в UI нет редактирования записи/цели — только создание и удаление; PATCH проверен по HTTP. `goal.md` редактирование не требует.
 - Финальные проверки: `bun run typecheck` 0, `bun test` 42 pass / 0 fail, `bun run build` зелёный.
+
+### Phase 9 — dev server on Node (2026-12-09, ПК)
+
+- Причина падения найдена: `Miniflare.dispatchFetch` вызывает `undici.fetch(request, { dispatcher })`; в Bun модуль `undici` — нативный шим (`fetch.toString()` → `[native code]`), и `dispatcher` игнорируется. Проба: кастомный `Dispatcher` — 0 вызовов `dispatch`, запрос ушёл в сеть на `http://localhost:80` → `ConnectionRefused`. Проба `Miniflare.dispatchFetch` к `http://localhost` и к `http://127.0.0.1` — оба FAIL, значит дело не в DNS.
+- Node на ПК не было (`where node` пусто; в Photoshop — v8.11.1, не годится). Поставлен Node v26.14.0 LTS (zip) в `%LOCALAPPDATA%\Programs\nodejs`, без прав администратора и без правки PATH.
+- `scripts/dev.ts`: ищет Node (`NODE_BIN` → `%LOCALAPPDATA%\Programs\nodejs` → `%ProgramFiles%\nodejs` → `node` в PATH), запускает `node node_modules/vite/bin/vite.js`, добавляет `--host 127.0.0.1`, если хоста нет, прокидывает код возврата.
+- `package.json`: `dev` → `bun scripts/dev.ts`.
+- Проверено вживую: `bun run dev --port 5173` → `/` 200, `/src/client/main.tsx` 200, `/api/session` 200 (`local-preview`, `database: true`), `/api/finance/summary` 200; Chrome на 360px — секция «Финансы» рисуется, кошелёк 1234 сохранён через dev-прокси и виден в D1, тост «Кошелёк сохранён», переполнения нет (scrollWidth 360). Скриншот просмотрен.
+- `bun run typecheck` 0, `bun test` 42 pass / 0 fail, `bun run build` зелёный.
+
+### Phase 9 — cold start verification (2026-12-09, ПК)
+
+- Остановил dev-сервер и всё, что он породил: `node.exe` и `workerd.exe` завершены, на 5173 нет `LISTENING`.
+- Чистый шелл, без `NODE_BIN` и без лишних флагов: `bun run dev` → `$ bun scripts/dev.ts` → `VITE v8.3.8 ready`, `http://127.0.0.1:5173/`. Слушающий процесс — `C:\Users\User\AppData\Local\Programs\nodejs\node.exe`, то есть обёртка нашла установленный Node сама.
+- Ответы: `/` 200, `/src/client/main.tsx` 200, `/api/session` 200 (`local-preview`, `database: true`), `/api/finance/summary` 200 (`base: 1234` из локальной D1).
+- Найдено и исправлено в обёртке: Ctrl+C давал `script "dev" exited with code 1` — теперь остановка по сигналу считается чистым выходом (0), а падение Vite по-прежнему даёт 1. Добавлен проброс `SIGINT`/`SIGTERM` в дочерний процесс, чтобы после остановки не оставался `node` с занятым портом.
+- После Ctrl+C: процессов `node`/`workerd` нет, 5173 свободен. `bun run dev --port abc` → код 1.
+- Версия Node на диске: v26.14.0; `AGENTS.md` и комментарий в скрипте поправлены на реальное требование Vite 8 — `^20.19.0 || >=22.12.0`.
+- `bun run typecheck` 0, `bun test` 42 pass / 0 fail, `bun run build` зелёный.

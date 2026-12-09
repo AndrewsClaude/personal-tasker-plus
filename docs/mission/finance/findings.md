@@ -12,6 +12,17 @@
 
 _Пусто. Миссия ещё не запущена._
 
+## 2026-12-09 — Phase 9 (dev server)
+
+- Корень падения `bun run dev`: Bun подменяет `undici` нативным модулем. Проверка: `require('undici').fetch.toString()` → `function fetch() { [native code] }`, `require.resolve('undici')` → `'undici'` (builtin).
+- `undici.fetch(url, { dispatcher })` под Bun не вызывает `dispatcher.dispatch` (проба: 0 вызовов), поэтому `Miniflare.dispatchFetch` идёт в реальную сеть на origin URL (`http://localhost:80`) → `ConnectionRefused`.
+- `Miniflare.dispatchFetch` падает и на `http://localhost`, и на `http://127.0.0.1` — DNS и IPv6 тут ни при чём.
+- Под Node тот же код работает: `/api/session` 200, запись в D1 через dev-прокси проходит.
+- Node на машине не было; поставлен zip-версией в `%LOCALAPPDATA%\Programs\nodejs` (v26.14.0), PATH не менялся.
+- Обёртка `scripts/dev.ts` должна пробрасывать `SIGINT`/`SIGTERM` в дочерний процесс: иначе после остановки обёртки `node` продолжает держать порт 5173 (проверено: после `process stop` остался слушатель).
+- Ctrl+C в консоли приходит и обёртке, и `node`; если обёртка завершает дочерний процесс по сигналу, это чистый выход (0), иначе `bun run` печатает ложное `error: script "dev" exited with code 1`.
+- Требование Vite 8 к Node — `^20.19.0 || >=22.12.0` (поле `engines` в `node_modules/vite/package.json`), а не просто «20+».
+
 ## 2026-12-09 — Phase 8 (live verification)
 
 - `bun run dev` блокирован и сейчас: `@cloudflare/vite-plugin` фетчит `http://localhost/__vite_plugin_cloudflare_get_export_types__` без порта → `ConnectionRefused`. Не лечится флагами CLI.

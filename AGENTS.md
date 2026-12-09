@@ -56,6 +56,7 @@ bun test
 bun run build
 ```
 - `dev` поднимает Vite + локальный Worker с локальной D1; на loopback без auth-конфига действует `local-preview`
+- `dev` идёт через `scripts/dev.ts` и запускает Vite на **Node**, не на Bun: плагин Cloudflare гоняет запросы в workerd через `undici.fetch(url, { dispatcher })`, а встроенный undici в Bun игнорирует `dispatcher` и лезет в `http://localhost:80` → `ConnectionRefused`. Node ищется в `NODE_BIN`, `%LOCALAPPDATA%\Programs\nodejs\node.exe`, `%ProgramFiles%\nodejs\node.exe`, затем `node` в PATH. Нужен Node `^20.19.0 || >=22.12.0` (требование Vite 8); на этой машине стоит v26.14.0 в `%LOCALAPPDATA%\Programs\nodejs`. `build`/`test` остаются на Bun
 - Проверки перед завершением: `bun run typecheck` + `bun test` обязательно; для UI-изменений — `bun run build`
 - Не запускать `wrangler deploy` / `sites_deploy` без прямого запроса пользователя на публикацию
 
