@@ -1365,13 +1365,14 @@ function FxSettings({ lang, enabled, online, notify }: {
           />
         </label>
       </div>
-      <p>
+      <div className="form-footer">
         <button disabled={disabled || !ratesOk} onClick={() => void save()}>
           {s.fxSave}
         </button>
-      </p>
+      </div>
       <h3 className="feat-title">{s.fxConvertTitle}</h3>
       <p className="hint">{s.fxConvertDesc}</p>
+      <div className="fx-pick">
       <div className="seg" role="group" aria-label={s.fxFrom}>
         {FINANCE_CURRENCIES.map((c) => (
           <button key={c} className={from === c ? 'active' : ''} disabled={disabled} onClick={() => setFrom(c)}>
@@ -1379,6 +1380,8 @@ function FxSettings({ lang, enabled, online, notify }: {
           </button>
         ))}
       </div>
+      </div>
+      <div className="fx-pick">
       <div className="seg" role="group" aria-label={s.fxTo}>
         {FINANCE_CURRENCIES.map((c) => (
           <button key={c} className={to === c ? 'active' : ''} disabled={disabled} onClick={() => setTo(c)}>
@@ -1386,7 +1389,8 @@ function FxSettings({ lang, enabled, online, notify }: {
           </button>
         ))}
       </div>
-      <p>
+      </div>
+      <div className="form-footer">
         <ConfirmButton
           idle={s.fxConvert}
           ask={s.fxConfirm}
@@ -1394,7 +1398,7 @@ function FxSettings({ lang, enabled, online, notify }: {
           disabled={disabled || from === to}
           onConfirm={() => void convert()}
         />
-      </p>
+      </div>
       {error && (
         <p role="alert" className="error">
           {error}
