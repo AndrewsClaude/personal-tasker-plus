@@ -47,9 +47,22 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
   3. Починить причины в `style.css`, повторить замер, посмотреть скриншоты.
 - Готово когда: `htmlScrollWidth` 360 на всех вкладках в обоих языках, 0 переполнений и 0 обрезок.
 
+### Phase 11: три валюты без смешивания (вживую)
+
+**Status:** complete
+
+- Цель: доказать вживую последний непроверенный пункт `goal.md` — «Три валюты: RUB, EUR, USD. Остатки, записи, цели и лимиты — отдельно по каждой валюте, без смешивания».
+- Шаги:
+  1. Засеять EUR и USD через реальные роуты: кошелёк, расход, доход, цель-накопление и цель-лимит.
+  2. В UI переключать валюту и сверять: остаток, доходы/расходы месяца, список записей, цели — только для выбранной валюты; данные RUB не меняются.
+  3. Проверить 360px на Home, Tasker, Planner, Settings (регресс от `8a4ba48`).
+- Проверки: `bun run typecheck`, `bun test`, `bun run build` + живой прогон UI.
+- Готово когда: суммы и списки по каждой валюте сходятся с ручным расчётом, смешивания нет, 360px чистый.
+- Итог: RUB 1 234 / 0 / 0 без записей и целей; EUR 100 + 20 − 30 = 90, 2 записи, 2 цели (лимит 15% / 170 осталось, накопление 18% / 410); USD 0 + 50 = 50, 1 запись, 0 целей; после возврата на RUB данные не изменились. Ни в одной строке нет чужой валюты. 360px чистый на 5 вкладках × RU/EN.
+
 ## Next Step
 
-Done: all phases complete (1–10). `8b7d9fb` verified live: 22 HTTP checks and 16 UI checks green, 360px clean in RU/EN. Await user merge/publish command.
+Done: all phases complete (1–11). Mission 1 acceptance 1–5 verified live. Await user merge/publish command. `8b7d9fb` verified live: 22 HTTP checks and 16 UI checks green, 360px clean in RU/EN. Await user merge/publish command.
 
 ### Phase 1: Спека и данные
 
