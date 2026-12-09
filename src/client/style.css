@@ -205,7 +205,6 @@ button.metric { text-align: left; cursor: pointer; }
 .feat-title { margin: 14px 0 6px; font-size: 16px; }
 section > .feat-title:first-child { margin-top: 0; }
 /* FX converter rows in Settings: same 12px rhythm as the rest. */
-.fx-pick { margin-top: 12px; }
 form .error { margin: 12px 0 0; }
 .theme-seg { margin-top: 10px; }
 .feat { border-top: 1px solid #e2e3d5; padding: 6px 0; }

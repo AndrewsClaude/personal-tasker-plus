@@ -30,7 +30,7 @@ import {
   type Lang,
 } from './lang'
 import { filterTasks, type ChipFilter } from './filterTasks'
-import { groupByCategory, groupByMonth, lastMonths } from './finance'
+import { convertAmount, convertTransaction, groupByCategory, groupByMonth, lastMonths, mergeSummaries, round2 } from './finance'
 import { parseInitialTab } from './pwa'
 import {
   applyServiceWorkerUpdate,
@@ -1266,9 +1266,6 @@ function FxSettings({ lang, enabled, online, notify }: {
   const s = STR[lang]
   const [eurRub, setEurRub] = useState('')
   const [usdRub, setUsdRub] = useState('')
-  const [hasRates, setHasRates] = useState(false)
-  const [from, setFrom] = useState<FinanceCurrency>('RUB')
-  const [to, setTo] = useState<FinanceCurrency>('EUR')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const disabled = !enabled || !online || busy
@@ -1280,7 +1277,6 @@ function FxSettings({ lang, enabled, online, notify }: {
       if (rates) {
         setEurRub(`${rates.eurRub}`)
         setUsdRub(`${rates.usdRub}`)
-        setHasRates(true)
       }
     } catch {
       /* keep empty inputs; saving will surface the error */
@@ -1297,7 +1293,7 @@ function FxSettings({ lang, enabled, online, notify }: {
     const usd = Number(usdRub)
     if (!Number.isFinite(eur) || eur <= 0 || !Number.isFinite(usd) || usd <= 0) return
     if (busy) return
-    setBusy(true)
+          setBusy(true)
     setError('')
     try {
       await request('/api/finance/fx', {
@@ -1305,30 +1301,7 @@ function FxSettings({ lang, enabled, online, notify }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ eurRub: eur, usdRub: usd }),
       })
-      setHasRates(true)
       notify(s.fxSaved)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : s.reqFailed)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function convert() {
-    if (busy || from === to) return
-    if (!hasRates) {
-      setError(s.fxMissing)
-      return
-    }
-    setBusy(true)
-    setError('')
-    try {
-      await request('/api/finance/convert', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from, to }),
-      })
-      notify(s.fxDone)
     } catch (err) {
       setError(err instanceof Error ? err.message : s.reqFailed)
     } finally {
@@ -1370,35 +1343,6 @@ function FxSettings({ lang, enabled, online, notify }: {
           {s.fxSave}
         </button>
       </div>
-      <h3 className="feat-title">{s.fxConvertTitle}</h3>
-      <p className="hint">{s.fxConvertDesc}</p>
-      <div className="fx-pick">
-      <div className="seg" role="group" aria-label={s.fxFrom}>
-        {FINANCE_CURRENCIES.map((c) => (
-          <button key={c} className={from === c ? 'active' : ''} disabled={disabled} onClick={() => setFrom(c)}>
-            {c}
-          </button>
-        ))}
-      </div>
-      </div>
-      <div className="fx-pick">
-      <div className="seg" role="group" aria-label={s.fxTo}>
-        {FINANCE_CURRENCIES.map((c) => (
-          <button key={c} className={to === c ? 'active' : ''} disabled={disabled} onClick={() => setTo(c)}>
-            {c}
-          </button>
-        ))}
-      </div>
-      </div>
-      <div className="form-footer">
-        <ConfirmButton
-          idle={s.fxConvert}
-          ask={s.fxConfirm}
-          label={s.fxConvert}
-          disabled={disabled || from === to}
-          onConfirm={() => void convert()}
-        />
-      </div>
       {error && (
         <p role="alert" className="error">
           {error}
@@ -1425,6 +1369,8 @@ function FinanceTab({ lang, enabled, online, notify }: {
   const [goalTarget, setGoalTarget] = useState('')
   const [goalDeadline, setGoalDeadline] = useState('')
   const [summary, setSummary] = useState<FinanceSummary | null>(null)
+  const [fx, setFx] = useState<FxRates | null>(null)
+  const [wallets, setWallets] = useState<Wallet[]>([])
   const [loading, setLoading] = useState(false)
   const [amount, setAmount] = useState('')
   const [txnType, setTxnType] = useState<'income' | 'expense'>('expense')
@@ -1442,23 +1388,48 @@ function FinanceTab({ lang, enabled, online, notify }: {
     setLoading(true)
     try {
       const catQuery = filterCat ? `&category=${filterCat}` : ''
-      const [txRes, allRes, wRes, sumRes] = await Promise.all([
+      const [txRes, allRes, wRes, fxRes] = await Promise.all([
         request<{ transactions: Transaction[] }>(
-          `/api/finance/transactions?currency=${currency}&month=${month}${catQuery}`,
+          `/api/finance/transactions?month=${month}${catQuery}`,
         ),
-        request<{ transactions: Transaction[] }>(
-          `/api/finance/transactions?currency=${currency}`,
-        ),
+        request<{ transactions: Transaction[] }>('/api/finance/transactions'),
         request<{ wallets: Wallet[] }>('/api/finance/wallets'),
-        request<FinanceSummary>(
-          `/api/finance/summary?currency=${currency}&month=${month}`,
-        ),
+        request<{ rates: FxRates | null }>('/api/finance/fx'),
       ])
-      setTransactions(txRes.transactions)
-      setChartTx(allRes.transactions)
-      setSummary(sumRes)
-      const current = wRes.wallets.find((w) => w.currency === currency)
-      setWalletInput(current ? `${current.baseAmount}` : '0')
+      const rates = fxRes.rates
+      setFx(rates)
+      setWallets(wRes.wallets)
+      if (!rates) {
+        const mine = (list: Transaction[]) =>
+          list.filter((t) => t.currency === currency)
+        setTransactions(mine(txRes.transactions))
+        setChartTx(mine(allRes.transactions))
+        const sumRes = await request<FinanceSummary>(
+          `/api/finance/summary?currency=${currency}&month=${month}`,
+        )
+        setSummary(sumRes)
+        const current = wRes.wallets.find((w) => w.currency === currency)
+        setWalletInput(current ? `${current.baseAmount}` : '0')
+        return
+      }
+      // Rates exist: show everything converted into the open tab.
+      // Saved rows stay in their own currency; only the view converts.
+      setTransactions(
+        txRes.transactions.map((t) => convertTransaction(t, currency, rates)),
+      )
+      setChartTx(
+        allRes.transactions.map((t) => convertTransaction(t, currency, rates)),
+      )
+      const sums = await Promise.all(
+        FINANCE_CURRENCIES.map((c) =>
+          request<FinanceSummary>(
+            `/api/finance/summary?currency=${c}&month=${month}`,
+          ),
+        ),
+      )
+      const merged = mergeSummaries(sums, currency, rates)
+      setSummary(merged)
+      setWalletInput(`${merged.base}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : s.reqFailed)
     } finally {
@@ -1519,8 +1490,23 @@ function FinanceTab({ lang, enabled, online, notify }: {
   function saveWallet() {
     const value = Number(walletInput)
     if (!Number.isFinite(value) || value < 0) return
+    if (!fx) {
+      return void write(
+        () => send('/api/finance/wallets', 'PUT', { currency, baseAmount: value }),
+        () => notify(s.finWalletSaved),
+      )
+    }
+    // The input shows the converted total: adjust only this tab's native
+    // wallet so the total matches, other currencies stay untouched.
+    const others = wallets
+      .filter((w) => w.currency !== currency)
+      .reduce(
+        (sum, w) => sum + convertAmount(w.baseAmount, w.currency, currency, fx),
+        0,
+      )
+    const native = Math.max(0, round2(value - round2(others)))
     void write(
-      () => send('/api/finance/wallets', 'PUT', { currency, baseAmount: value }),
+      () => send('/api/finance/wallets', 'PUT', { currency, baseAmount: native }),
       () => notify(s.finWalletSaved),
     )
   }
@@ -1591,6 +1577,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
           <span>{s.finExpense}</span>
         </div>
       </div>
+      {fx && <p className="hint">{s.fxAutoHint}</p>}
       <div className="card">
         <h3 className="form-sec">{s.finExpense} · {month}</h3>
         {pieData.length === 0 ? (

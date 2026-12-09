@@ -37,7 +37,6 @@ import {
   FINANCE_CURRENCIES,
   TASK_KINDS,
   type FinanceCurrency,
-  type FxRates,
 } from '../shared/types'
 import {
   deliverToOwner,
@@ -998,9 +997,6 @@ export function createApp(authenticate: Authenticate = currentUser) {
     })
   })
 
-  const rubPer = (currency: FinanceCurrency, rates: FxRates): number =>
-    currency === 'RUB' ? 1 : currency === 'EUR' ? rates.eurRub : rates.usdRub
-
   app.get('/api/finance/fx', async (c) => {
     const row = await c
       .get('db')
@@ -1032,77 +1028,6 @@ export function createApp(authenticate: Authenticate = currentUser) {
         eurRub: input.eurRub as number,
         usdRub: input.usdRub as number,
         updatedAt: now,
-      },
-    })
-  })
-
-  app.post('/api/finance/convert', async (c) => {
-    const body: unknown = await c.req.json().catch(() => null)
-    if (!body || typeof body !== 'object' || Array.isArray(body))
-      return c.json({ error: msg(c, 'badConvert') }, 400)
-    const input = body as Record<string, unknown>
-    if (!isValidFinanceCurrency(input.from) || !isValidFinanceCurrency(input.to))
-      return c.json({ error: msg(c, 'badConvert') }, 400)
-    if (input.from === input.to)
-      return c.json({ error: msg(c, 'badConvert') }, 400)
-    const ratesRow = await c
-      .get('db')
-      .prepare('SELECT eur_rub, usd_rub, updated_at FROM fx_rates WHERE owner_sub = ?')
-      .bind(c.get('user').sub)
-      .first<FxRateRow>()
-    if (!ratesRow) return c.json({ error: msg(c, 'noFxRates') }, 400)
-    const rates = mapFxRates(ratesRow)
-    const factor =
-      rubPer(input.from as FinanceCurrency, rates) /
-      rubPer(input.to as FinanceCurrency, rates)
-    const db = c.get('db')
-    const now = Date.now()
-    const srcWallet = await db
-      .prepare('SELECT base_amount FROM wallets WHERE owner_sub = ? AND currency = ?')
-      .bind(c.get('user').sub, input.from as string)
-      .first<{ base_amount: number }>()
-    // Wallets are keyed by (owner, currency): the converted money moves to
-    // the target wallet, adding to it when one already exists.
-    const movedBase =
-      srcWallet === null
-        ? null
-        : Math.round(srcWallet.base_amount * factor * 100) / 100
-    const statements = [
-      db
-        .prepare(
-          `UPDATE transactions SET amount = ROUND(amount * ?, 2), currency = ?, updated_at = ?
-           WHERE owner_sub = ? AND currency = ?`,
-        )
-        .bind(factor, input.to as string, now, c.get('user').sub, input.from as string),
-      db
-        .prepare(
-          `UPDATE money_goals SET target_amount = ROUND(target_amount * ?, 2), currency = ?, updated_at = ?
-           WHERE owner_sub = ? AND currency = ?`,
-        )
-        .bind(factor, input.to as string, now, c.get('user').sub, input.from as string),
-    ]
-    if (movedBase !== null) {
-      statements.push(
-        db
-          .prepare(
-            `INSERT INTO wallets (owner_sub, currency, base_amount, updated_at)
-             VALUES (?, ?, ?, ?)
-             ON CONFLICT (owner_sub, currency) DO UPDATE SET
-               base_amount = wallets.base_amount + excluded.base_amount,
-               updated_at = excluded.updated_at`,
-          )
-          .bind(c.get('user').sub, input.to as string, movedBase, now),
-        db
-          .prepare('DELETE FROM wallets WHERE owner_sub = ? AND currency = ?')
-          .bind(c.get('user').sub, input.from as string),
-      )
-    }
-    const [txn, goals] = await db.batch(statements)
-    return c.json({
-      converted: {
-        transactions: txn.meta.changes,
-        wallets: movedBase === null ? 0 : 1,
-        goals: goals.meta.changes,
       },
     })
   })
