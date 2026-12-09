@@ -4,11 +4,16 @@ import { createRoot } from 'react-dom/client'
 import type {
   Category,
   Effort,
+  FinanceCategory,
+  FinanceCurrency,
+  MoneyGoal,
   Priority,
   Recurrence,
   Session,
   Task,
   TaskKind,
+  Transaction,
+  Wallet,
 } from '../shared/types'
 import {
   LOCALE,
@@ -124,7 +129,7 @@ function renderNotes(src: string): { __html: string } {
   return { __html: lines.join('') }
 }
 
-type Tab = 'home' | 'tasks' | 'planner' | 'settings'
+type Tab = 'home' | 'tasks' | 'planner' | 'finance' | 'settings'
 type Theme = 'system' | 'light' | 'glass'
 
 const EFFORT_BARS: Record<Effort, number> = {
@@ -1247,6 +1252,296 @@ function FocusTimer({ lang, onDone }: { lang: Lang; onDone?: () => void }) {
   )
 }
 
+/* ---------- finance ---------- */
+
+const FINANCE_CURRENCIES_UI: FinanceCurrency[] = ['RUB', 'EUR', 'USD']
+const FINANCE_CATS_UI: FinanceCategory[] = [
+  '',
+  'food',
+  'transport',
+  'housing',
+  'health',
+  'entertainment',
+  'shopping',
+  'salary',
+  'other',
+]
+
+function FinanceTab({ lang, enabled, online, notify }: {
+  lang: Lang
+  enabled: boolean
+  online: boolean
+  notify: (text: string) => void
+}) {
+  const s = STR[lang]
+  const [currency, setCurrency] = useState<FinanceCurrency>('RUB')
+  const [month, setMonth] = useState(() => todayStr().slice(0, 7))
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+  const [wallets, setWallets] = useState<Wallet[]>([])
+  const [summary, setSummary] = useState<{
+    base: number
+    incomeTotal: number
+    expenseTotal: number
+    balance: number
+    monthIncome: number
+    monthExpense: number
+  } | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [amount, setAmount] = useState('')
+  const [txnType, setTxnType] = useState<'income' | 'expense'>('expense')
+  const [category, setCategory] = useState<FinanceCategory>('food')
+  const [date, setDate] = useState(() => todayStr())
+  const [comment, setComment] = useState('')
+  const [walletInput, setWalletInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const disabled = !enabled || !online || busy
+
+  async function load() {
+    if (!enabled) return
+    setLoading(true)
+    try {
+      const [txRes, wRes, sumRes] = await Promise.all([
+        request<{ transactions: Transaction[] }>(
+          `/api/finance/transactions?currency=${currency}&month=${month}`,
+        ),
+        request<{ wallets: Wallet[] }>('/api/finance/wallets'),
+        request<{
+          base: number
+          incomeTotal: number
+          expenseTotal: number
+          balance: number
+          monthIncome: number
+          monthExpense: number
+        }>(`/api/finance/summary?currency=${currency}&month=${month}`),
+      ])
+      setTransactions(txRes.transactions)
+      setWallets(wRes.wallets)
+      setSummary(sumRes)
+      const current = wRes.wallets.find((w) => w.currency === currency)
+      setWalletInput(current ? `${current.baseAmount}` : '0')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : s.reqFailed)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, currency, month])
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    const value = Number(amount)
+    if (!Number.isFinite(value) || value <= 0 || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await request('/api/finance/transactions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: txnType,
+          amount: value,
+          currency,
+          category,
+          date: date || todayStr(),
+          comment: comment.trim(),
+        }),
+      })
+      setAmount('')
+      setComment('')
+      notify(s.finSaved)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : s.reqFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function saveWallet() {
+    const value = Number(walletInput)
+    if (!Number.isFinite(value) || value < 0 || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await request('/api/finance/wallets', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currency, baseAmount: value }),
+      })
+      notify(s.finWalletSaved)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : s.reqFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove(id: string) {
+    setBusy(true)
+    try {
+      await request(`/api/finance/transactions/${id}`, { method: 'DELETE' })
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : s.reqFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section aria-label={s.tabFinance}>
+      <div className="seg">
+        {FINANCE_CURRENCIES_UI.map((c) => (
+          <button key={c} className={currency === c ? 'active' : ''} onClick={() => setCurrency(c)}>
+            {c}
+          </button>
+        ))}
+      </div>
+      <div className="metrics">
+        <div className="metric">
+          <span className="metric-icon blue">₽</span>
+          <strong className="blue">{summary ? summary.balance.toLocaleString(LOCALE[lang]) : '—'}</strong>
+          <span>{s.finBalance} · {currency}</span>
+        </div>
+        <div className="metric">
+          <span className="metric-icon green">+</span>
+          <strong className="green">{summary ? summary.monthIncome.toLocaleString(LOCALE[lang]) : '—'}</strong>
+          <span>{s.finIncome}</span>
+        </div>
+        <div className="metric">
+          <span className="metric-icon red">−</span>
+          <strong className="red">{summary ? summary.monthExpense.toLocaleString(LOCALE[lang]) : '—'}</strong>
+          <span>{s.finExpense}</span>
+        </div>
+      </div>
+      <div className="card form">
+        <h3 className="form-sec">{s.finWallet}</h3>
+        <div className="inline-add">
+          <input
+            aria-label={s.finWallet}
+            type="number"
+            min={0}
+            value={walletInput}
+            disabled={disabled}
+            onChange={(e) => setWalletInput(e.target.value)}
+          />
+          <button type="button" disabled={disabled} onClick={() => void saveWallet()}>
+            {s.finWalletSave}
+          </button>
+        </div>
+      </div>
+      <form className="card form" onSubmit={submit}>
+        <h3 className="form-sec">{s.finAdd} · {currency}</h3>
+        <div className="form-grid">
+          <label>
+            {s.finAmount}
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              value={amount}
+              disabled={disabled}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </label>
+          <label>
+            {s.finDate}
+            <input type="date" value={date} disabled={disabled} onChange={(e) => setDate(e.target.value)} />
+          </label>
+        </div>
+        <div className="choice-row" role="group" aria-label={s.finType}>
+          {(['income', 'expense'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`choice${txnType === t ? ' active' : ''}`}
+              disabled={disabled}
+              onClick={() => setTxnType(t)}
+            >
+              {t === 'income' ? s.finIncomeOpt : s.finExpenseOpt}
+            </button>
+          ))}
+        </div>
+        <div className="form-grid">
+          <label>
+            {s.finCategory}
+            <select value={category} disabled={disabled} onChange={(e) => setCategory(e.target.value as FinanceCategory)}>
+              {FINANCE_CATS_UI.map((c) => (
+                <option key={c || 'none'} value={c}>
+                  {c === '' ? '—' : (s.finCat[c as keyof typeof s.finCat] ?? c)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {s.finMonth}
+            <input type="month" value={month} disabled={disabled} onChange={(e) => setMonth(e.target.value || todayStr().slice(0, 7))} />
+          </label>
+        </div>
+        <div className="form-row">
+          <input
+            aria-label={s.finComment}
+            placeholder={s.finComment}
+            value={comment}
+            maxLength={500}
+            disabled={disabled}
+            onChange={(e) => setComment(e.target.value)}
+          />
+        </div>
+        {error && <p role="alert" className="error">{error}</p>}
+        <div className="form-footer">
+          <button disabled={disabled || !amount}>{busy ? s.saving : s.finAdd}</button>
+        </div>
+      </form>
+      {loading ? (
+        <p className="empty">{s.loading}</p>
+      ) : transactions.length === 0 ? (
+        <div className="empty">
+          <span aria-hidden="true">₽</span>
+          <h3>{s.emptyTitle}</h3>
+          <p>{s.finEmpty}</p>
+        </div>
+      ) : (
+        <ul className="tasks">
+          {transactions.map((t) => (
+            <li key={t.id} className="task">
+              <div className="task-main">
+                <div className="task-body">
+                  <div className="task-title">
+                    <span>{t.type === 'income' ? '+' : '−'}{t.amount.toLocaleString(LOCALE[lang])} {t.currency}</span>
+                  </div>
+                  <div className="task-meta">
+                    <span className="pill">{t.type === 'income' ? s.finIncomeOpt : s.finExpenseOpt}</span>
+                    {t.category && <span className="pill">{s.finCat[t.category as keyof typeof s.finCat] ?? t.category}</span>}
+                    <span className="date">📅 {t.date}</span>
+                    {t.comment && <span>{t.comment}</span>}
+                  </div>
+                </div>
+                <div className="task-actions">
+                  <ConfirmButton
+                    className="quiet small danger"
+                    idle="✕"
+                    ask={s.finDeleteAsk}
+                    label={s.finDeleteAsk}
+                    disabled={disabled}
+                    onConfirm={() => void remove(t.id)}
+                  />
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
 /* ---------- app ---------- */
 
 function App() {
@@ -1818,6 +2113,7 @@ function App() {
             ['home', s.tabHome],
             ['tasks', s.tabTasks],
             ['planner', s.tabPlanner],
+            ['finance', s.tabFinance],
             ['settings', s.tabSettings],
           ] as [Tab, string][]
         ).map(([id, label]) => (
@@ -2080,6 +2376,10 @@ function App() {
             )}
           </section>
         </div>
+      )}
+
+      {tab === 'finance' && (
+        <FinanceTab lang={lang} enabled={enabled} online={online} notify={pushToast} />
       )}
 
       {tab === 'settings' && (

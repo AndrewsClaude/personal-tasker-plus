@@ -8,7 +8,7 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 
 ## Next Step
 
-Phase 3 in_progress: finance UI tables + form.
+Phase 4 in_progress: charts + aggregates.
 
 ### Phase 1: Спека и данные
 
@@ -36,7 +36,7 @@ Phase 3 in_progress: finance UI tables + form.
 
 ### Phase 3: Учёт — таблицы и ввод
 
-**Status:** in_progress
+**Status:** complete
 
 - Цель: секция «Финансы» в навигации, таблица транзакций, форма добавления, поле остатка кошелька.
 - Шаги:
@@ -48,7 +48,7 @@ Phase 3 in_progress: finance UI tables + form.
 
 ### Phase 4: Визуализация
 
-**Status:** pending
+**Status:** in_progress
 
 - Цель: карточки (доходы/расходы/остаток за месяц, по выбранной валюте), pie по категориям, bar по месяцам.
 - Шаги:

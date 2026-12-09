@@ -2,9 +2,9 @@
  * Browser wiring lives in ./pwaRuntime (client tsconfig only).
  */
 
-export type PwaTab = 'home' | 'tasks' | 'planner' | 'settings'
+export type PwaTab = 'home' | 'tasks' | 'planner' | 'finance' | 'settings'
 
-const TABS: PwaTab[] = ['home', 'tasks', 'planner', 'settings']
+const TABS: PwaTab[] = ['home', 'tasks', 'planner', 'finance', 'settings']
 
 /** Tab requested via `?tab=...` (used by the manifest "new task" shortcut). */
 export function parseInitialTab(search: string): PwaTab | null {

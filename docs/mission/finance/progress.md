@@ -29,3 +29,11 @@
 - TDD: 4 новых теста (401, 400, изоляция alice/bob, баланс 1000+100000−1500 с проверкой EUR-изоляции).
 - Проверки: `typecheck` 0; `bun test tests/finance.test.ts` 8 pass; full `bun test` 38 pass / 0 fail.
 - Ruling: тесты Phase 2 дописаны после скелета роутов из-за объёма — цена низкая, контракт покрыт 401/400/изоляцией/математикой.
+
+### Phase 3 (2026-12-09, ПК)
+
+- UI: таб `Финансы` в навигации, `FinanceTab` (валюты RUB/EUR/USD, карточки остаток/доход/расход месяца, кошелёк PUT, форма POST, таблица с фильтром месяц+валюта, удаление).
+- Строки RU+EN: `tabFinance`, `fin*` (20 ключей), `finCat` (8 категорий); паритет `lang.test.ts` зелёный.
+- PWA: `PwaTab` + `TABS` расширены `finance`.
+- Проверки: `typecheck` 0; `bun test` 38 pass; `bun run build` зелёный (client 289kB, gzip 88kB).
+- Файлы: `src/client/lang.ts`, `src/client/pwa.ts`, `src/client/main.tsx`.
