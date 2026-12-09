@@ -1549,7 +1549,15 @@ function FinanceTab({ lang, enabled, online, notify }: {
   const barData = groupByMonth(chartTx, months6)
   const barMax = Math.max(1, ...barData.flatMap((d) => [d.income, d.expense]))
   const pieColors = ['#4caf50', '#ff9800', '#2196f3', '#e91e63', '#9c27b0', '#795548', '#607d8b', '#ffc107', '#009688']
-  let pieOffset = 25
+  // Donut segments: start offsets along the circle, top = 0.25.
+  // Computed once here so the render below stays pure.
+  const pieSegs: { frac: number; offset: number }[] = []
+  let pieAcc = 0.25
+  for (const d of pieData) {
+    const frac = pieTotal > 0 ? d.total / pieTotal : 0
+    pieSegs.push({ frac, offset: pieAcc * 100 })
+    pieAcc -= frac
+  }
 
   return (
     <section aria-label={s.tabFinance}>
@@ -1578,21 +1586,20 @@ function FinanceTab({ lang, enabled, online, notify }: {
         </div>
       </div>
       {fx && <p className="hint">{s.fxAutoHint}</p>}
-      <div className="card">
+      <div className="card" key={`charts-${currency}-${month}`}>
         <h3 className="form-sec">{s.finExpense} · {month}</h3>
         {pieData.length === 0 ? (
           <p className="hint">{s.finEmpty}</p>
         ) : (
           <>
-            <svg viewBox="0 0 42 42" width="140" height="140" role="img" aria-label={`${s.finExpense}: ${pieTotal.toLocaleString(LOCALE[lang])} ${currency}`} className="fin-pie" key={`pie-${currency}-${month}`}>
+            <svg viewBox="0 0 42 42" width="140" height="140" role="img" aria-label={`${s.finExpense}: ${pieTotal.toLocaleString(LOCALE[lang])} ${currency}`} className="fin-pie">
               <circle cx="21" cy="21" r="15.9" fill="none" strokeWidth="8" className="fin-pie-track" />
               {pieData.map((d, i) => {
-                const frac = pieTotal > 0 ? d.total / pieTotal : 0
-                const len = Math.max(frac * 100 - 1.2, frac > 0 ? 0.4 : 0)
-                const dash = `${len} 100`
-                const el = (
+                const { frac, offset } = pieSegs[i]
+                const dash = `${frac * 100} 100`
+                return (
                   <circle
-                    key={d.category || 'none'}
+                    key={`${d.category || 'none'}-${i}`}
                     className="fin-pie-seg"
                     style={{ '--seg': dash, animationDelay: `${i * 110}ms` } as React.CSSProperties}
                     cx="21"
@@ -1603,13 +1610,11 @@ function FinanceTab({ lang, enabled, online, notify }: {
                     strokeWidth="8"
                     strokeLinecap="round"
                     strokeDasharray={dash}
-                    strokeDashoffset={pieOffset}
+                    strokeDashoffset={offset}
                   />
                 )
-                pieOffset -= frac * 100
-                return el
               })}
-              <text x="21" y="21" textAnchor="middle" dominantBaseline="central" fontSize="5" className="fin-pie-total">
+              <text x="21" y="21" textAnchor="middle" dominantBaseline="central" className="fin-pie-total">
                 {pieTotal.toLocaleString(LOCALE[lang])}
               </text>
             </svg>
@@ -1624,7 +1629,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
           </>
         )}
         <h3 className="form-sec" style={{ marginTop: 12 }}>6 {s.finMonth}: {s.finIncome} / {s.finExpense}</h3>
-        <svg viewBox="0 0 300 120" width="100%" height="120" role="img" aria-label={`6 ${s.finMonth}`} className="fin-bars" key={`bar-${currency}-${month}`}>
+        <svg viewBox="0 0 300 120" width="100%" height="120" role="img" aria-label={`6 ${s.finMonth}`} className="fin-bars">
           <defs>
             <linearGradient id="finInc" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stopColor="#66bb6a" />
@@ -1644,7 +1649,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
               <g key={d.month}>
                 <rect x={x} y={100 - hI} width={18} height={hI} rx="2" fill="url(#finInc)" className="fin-bar" style={{ animationDelay: `${i * 80}ms` }} />
                 <rect x={x + 20} y={100 - hE} width={18} height={hE} rx="2" fill="url(#finExp)" className="fin-bar" style={{ animationDelay: `${i * 80 + 40}ms` }} />
-                <text x={x + 9} y={112} fontSize="7" textAnchor="middle" className="fin-chart-label">{d.month.slice(5)}</text>
+                <text x={x + 9} y={112} textAnchor="middle" className="fin-chart-label">{d.month.slice(5)}</text>
               </g>
             )
           })}

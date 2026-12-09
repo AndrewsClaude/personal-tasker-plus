@@ -360,9 +360,9 @@ section svg, .card svg { max-width: 100%; height: auto; display: block; }
 
 /* ---------- finance charts ---------- */
 /* Month labels: small, warm light tone — readable on light and glass themes. */
-.fin-chart-label { fill: #8a6a4d; font-weight: 600; }
+.fin-chart-label { fill: #8a6a4d; font-size: 7px; font-weight: 600; }
 html[data-theme='glass'] .fin-chart-label { fill: #f6dcc4; }
-.fin-pie-total { fill: #3f6b4f; font-weight: 800; }
+.fin-pie-total { fill: #3f6b4f; font-size: 5px; font-weight: 800; }
 html[data-theme='glass'] .fin-pie-total { fill: #fff; }
 .fin-pie-track { stroke: #e9e4d8; }
 html[data-theme='glass'] .fin-pie-track { stroke: rgba(255,255,255,.18); }
