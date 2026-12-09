@@ -345,3 +345,46 @@ test('finance balance matches manual calculation per currency', async () => {
   expect(summary.monthIncome).toBe(100000)
   expect(summary.monthExpense).toBe(1500)
 })
+
+test('finance goals track saving progress and monthly limit', async () => {
+  const user = 'dave-goals'
+  await api('/api/finance/wallets', user, 'PUT', { currency: 'RUB', baseAmount: 0 })
+  await api('/api/finance/transactions', user, 'POST', {
+    type: 'income',
+    amount: 10000,
+    currency: 'RUB',
+    category: 'salary',
+    date: '2026-12-07',
+  })
+  await api('/api/finance/transactions', user, 'POST', {
+    type: 'expense',
+    amount: 5000,
+    currency: 'RUB',
+    category: 'food',
+    date: '2026-12-08',
+  })
+  const saving = await api('/api/finance/goals', user, 'POST', {
+    title: 'Накопить 50000',
+    type: 'saving',
+    currency: 'RUB',
+    targetAmount: 50000,
+  })
+  expect(saving.status).toBe(201)
+  const limit = await api('/api/finance/goals', user, 'POST', {
+    title: 'Лимит 20000',
+    type: 'limit',
+    currency: 'RUB',
+    targetAmount: 20000,
+  })
+  expect(limit.status).toBe(201)
+  const summary = (await (
+    await api('/api/finance/summary?currency=RUB&month=2026-12', user, 'GET')
+  ).json()) as {
+    balance: number
+    goals: { title: string; progress: number; remaining: number }[]
+  }
+  expect(summary.balance).toBe(5000)
+  const byTitle = new Map(summary.goals.map((g) => [g.title, g]))
+  expect(byTitle.get('Лимит 20000')?.remaining).toBe(15000)
+  expect(byTitle.get('Накопить 50000')?.progress).toBeCloseTo(0.1, 5)
+})

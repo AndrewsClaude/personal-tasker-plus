@@ -1279,6 +1279,11 @@ function FinanceTab({ lang, enabled, online, notify }: {
   const [month, setMonth] = useState(() => todayStr().slice(0, 7))
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [chartTx, setChartTx] = useState<Transaction[]>([])
+  const [goals, setGoals] = useState<(MoneyGoal & { progress: number; remaining: number })[]>([])
+  const [goalTitle, setGoalTitle] = useState('')
+  const [goalType, setGoalType] = useState<'saving' | 'limit'>('saving')
+  const [goalTarget, setGoalTarget] = useState('')
+  const [goalDeadline, setGoalDeadline] = useState('')
   const [wallets, setWallets] = useState<Wallet[]>([])
   const [summary, setSummary] = useState<{
     base: number
@@ -1287,6 +1292,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
     balance: number
     monthIncome: number
     monthExpense: number
+    goals: (MoneyGoal & { progress: number; remaining: number })[]
   } | null>(null)
   const [loading, setLoading] = useState(false)
   const [amount, setAmount] = useState('')
@@ -1318,12 +1324,14 @@ function FinanceTab({ lang, enabled, online, notify }: {
           balance: number
           monthIncome: number
           monthExpense: number
+          goals: (MoneyGoal & { progress: number; remaining: number })[]
         }>(`/api/finance/summary?currency=${currency}&month=${month}`),
       ])
       setTransactions(txRes.transactions)
       setChartTx(allRes.transactions)
       setWallets(wRes.wallets)
       setSummary(sumRes)
+      setGoals(sumRes.goals ?? [])
       const current = wRes.wallets.find((w) => w.currency === currency)
       setWalletInput(current ? `${current.baseAmount}` : '0')
     } catch (e) {
@@ -1392,6 +1400,48 @@ function FinanceTab({ lang, enabled, online, notify }: {
     setBusy(true)
     try {
       await request(`/api/finance/transactions/${id}`, { method: 'DELETE' })
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : s.reqFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function createGoal(e: React.FormEvent) {
+    e.preventDefault()
+    const target = Number(goalTarget)
+    if (!goalTitle.trim() || !Number.isFinite(target) || target <= 0 || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await request('/api/finance/goals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: goalTitle.trim().slice(0, 200),
+          type: goalType,
+          currency,
+          targetAmount: target,
+          deadline: goalDeadline || null,
+        }),
+      })
+      setGoalTitle('')
+      setGoalTarget('')
+      setGoalDeadline('')
+      notify(s.finGoalSaved)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : s.reqFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function removeGoal(id: string) {
+    setBusy(true)
+    try {
+      await request(`/api/finance/goals/${id}`, { method: 'DELETE' })
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : s.reqFailed)
@@ -1494,6 +1544,66 @@ function FinanceTab({ lang, enabled, online, notify }: {
             </li>
           ))}
         </ul>
+      </div>
+      <div className="card">
+        <h3 className="form-sec">{s.finGoals} · {currency}</h3>
+        <form onSubmit={createGoal}>
+          <div className="form-grid">
+            <label>
+              {s.finGoalTitle}
+              <input value={goalTitle} maxLength={200} disabled={disabled} onChange={(e) => setGoalTitle(e.target.value)} />
+            </label>
+            <label>
+              {s.finTarget}
+              <input type="number" min={0} step="0.01" value={goalTarget} disabled={disabled} onChange={(e) => setGoalTarget(e.target.value)} />
+            </label>
+          </div>
+          <div className="choice-row" role="group" aria-label={s.finGoals}>
+            {(['saving', 'limit'] as const).map((t) => (
+              <button key={t} type="button" className={`choice${goalType === t ? ' active' : ''}`} disabled={disabled} onClick={() => setGoalType(t)}>
+                {t === 'saving' ? s.finGoalSaving : s.finGoalLimit}
+              </button>
+            ))}
+          </div>
+          <div className="form-row">
+            <label>
+              {s.finDeadline}
+              <input type="date" value={goalDeadline} disabled={disabled} onChange={(e) => setGoalDeadline(e.target.value)} />
+            </label>
+          </div>
+          <div className="form-footer">
+            <button disabled={disabled || !goalTitle.trim() || !goalTarget}>{busy ? s.saving : s.finCreateGoal}</button>
+          </div>
+        </form>
+        {goals.length === 0 ? (
+          <p className="hint">{s.finNoGoals}</p>
+        ) : (
+          <ul className="tasks">
+            {goals.map((g) => (
+              <li key={g.id} className="task">
+                <div className="task-main">
+                  <div className="task-body">
+                    <div className="task-title"><span>{g.title}</span></div>
+                    <div className="task-meta">
+                      <span className="pill">{g.type === 'saving' ? s.finGoalSaving : s.finGoalLimit}</span>
+                      <span className="pill">{g.targetAmount.toLocaleString(LOCALE[lang])} {g.currency}</span>
+                      {g.deadline && <span className="date">📅 {g.deadline}</span>}
+                    </div>
+                    <div className="progress-row">
+                      <div className="progress" role="progressbar" aria-valuenow={Math.round(g.progress * 100)} aria-valuemax={100}>
+                        <span style={{ width: `${Math.round(g.progress * 100)}%` }} />
+                      </div>
+                      <span className="hint">{s.finProgress} {Math.round(g.progress * 100)}% · {s.finRemaining} {g.remaining.toLocaleString(LOCALE[lang])} {g.currency}</span>
+                    </div>
+                  </div>
+                  <div className="task-actions">
+                    <ConfirmButton className="quiet small danger" idle="✕" ask={s.finDeleteAsk} label={s.finDeleteAsk} disabled={disabled} onConfirm={() => void removeGoal(g.id)} />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <div className="card form">
         <h3 className="form-sec">{s.finWallet}</h3>

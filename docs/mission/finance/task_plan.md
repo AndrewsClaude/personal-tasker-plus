@@ -8,7 +8,7 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 
 ## Next Step
 
-Phase 5 in_progress: goals UI.
+Final in_progress: full diff review.
 
 ### Phase 1: Спека и данные
 
@@ -60,7 +60,7 @@ Phase 5 in_progress: goals UI.
 
 ### Phase 5: Цели и лимиты
 
-**Status:** in_progress
+**Status:** complete
 
 - Цель: создание целей-накоплений и лимитов, прогресс-бары, статус «осталось до лимита» в текущем месяце.
 - Шаги:
@@ -72,7 +72,7 @@ Phase 5 in_progress: goals UI.
 
 ### Final: review
 
-**Status:** pending
+**Status:** in_progress
 
 - Цель: один общий ревью-проход всего diff (скилл `code-review`).
 - Чинить только Critical/Important через RED→GREEN; Minor — списком в финал.
