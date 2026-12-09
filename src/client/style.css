@@ -358,6 +358,30 @@ section svg, .card svg { max-width: 100%; height: auto; display: block; }
 .planner-grid > * { min-width: 0; }
 .cal-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 
+/* ---------- finance charts ---------- */
+/* Month labels: small, warm light tone — readable on light and glass themes. */
+.fin-chart-label { fill: #8a6a4d; font-weight: 600; }
+html[data-theme='glass'] .fin-chart-label { fill: #f6dcc4; }
+.fin-pie-total { fill: #3f6b4f; font-weight: 800; }
+html[data-theme='glass'] .fin-pie-total { fill: #fff; }
+.fin-pie-track { stroke: #e9e4d8; }
+html[data-theme='glass'] .fin-pie-track { stroke: rgba(255,255,255,.18); }
+.fin-grid-line { stroke: #ddd6c4; stroke-width: 1; }
+html[data-theme='glass'] .fin-grid-line { stroke: rgba(255,255,255,.28); }
+/* Entry animations: donut draws itself segment by segment, bars grow,
+   entries rise. Keys on the svgs/lists replay them on tab/currency/month switch. */
+.fin-pie { transform-origin: center; animation: fin-pop .45s ease-out; }
+@keyframes fin-pop { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
+.fin-pie-seg { animation: fin-pie-in .6s ease-out backwards; }
+@keyframes fin-pie-in { from { stroke-dasharray: 0 100; opacity: 0; } to { stroke-dasharray: var(--seg); opacity: 1; } }
+.fin-bar { transform-box: fill-box; transform-origin: bottom; animation: fin-bar-in .55s ease-out backwards; }
+@keyframes fin-bar-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.fin-entries > li { animation: fin-rise-in .45s ease-out backwards; }
+@keyframes fin-rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .fin-pie, .fin-pie-seg, .fin-bar, .fin-entries > li { animation: none; }
+}
+
 @media (max-width: 380px) {
   main { padding: 12px 8px 56px; }
   section, .card { padding: 14px; }

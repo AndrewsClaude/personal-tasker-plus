@@ -1584,20 +1584,24 @@ function FinanceTab({ lang, enabled, online, notify }: {
           <p className="hint">{s.finEmpty}</p>
         ) : (
           <>
-            <svg viewBox="0 0 42 42" width="140" height="140" role="img" aria-label={`${s.finExpense}: ${pieTotal.toLocaleString(LOCALE[lang])} ${currency}`}>
-              <circle cx="21" cy="21" r="15.9" fill="none" stroke="#eee" strokeWidth="8" />
+            <svg viewBox="0 0 42 42" width="140" height="140" role="img" aria-label={`${s.finExpense}: ${pieTotal.toLocaleString(LOCALE[lang])} ${currency}`} className="fin-pie" key={`pie-${currency}-${month}`}>
+              <circle cx="21" cy="21" r="15.9" fill="none" strokeWidth="8" className="fin-pie-track" />
               {pieData.map((d, i) => {
                 const frac = pieTotal > 0 ? d.total / pieTotal : 0
-                const dash = `${frac * 100} 100`
+                const len = Math.max(frac * 100 - 1.2, frac > 0 ? 0.4 : 0)
+                const dash = `${len} 100`
                 const el = (
                   <circle
                     key={d.category || 'none'}
+                    className="fin-pie-seg"
+                    style={{ '--seg': dash, animationDelay: `${i * 110}ms` } as React.CSSProperties}
                     cx="21"
                     cy="21"
                     r="15.9"
                     fill="none"
                     stroke={pieColors[i % pieColors.length]}
                     strokeWidth="8"
+                    strokeLinecap="round"
                     strokeDasharray={dash}
                     strokeDashoffset={pieOffset}
                   />
@@ -1605,6 +1609,9 @@ function FinanceTab({ lang, enabled, online, notify }: {
                 pieOffset -= frac * 100
                 return el
               })}
+              <text x="21" y="21" textAnchor="middle" dominantBaseline="central" fontSize="5" className="fin-pie-total">
+                {pieTotal.toLocaleString(LOCALE[lang])}
+              </text>
             </svg>
             <ul className="tags">
               {pieData.map((d, i) => (
@@ -1617,16 +1624,27 @@ function FinanceTab({ lang, enabled, online, notify }: {
           </>
         )}
         <h3 className="form-sec" style={{ marginTop: 12 }}>6 {s.finMonth}: {s.finIncome} / {s.finExpense}</h3>
-        <svg viewBox="0 0 300 120" width="100%" height="120" role="img" aria-label={`6 ${s.finMonth}`}>
+        <svg viewBox="0 0 300 120" width="100%" height="120" role="img" aria-label={`6 ${s.finMonth}`} className="fin-bars" key={`bar-${currency}-${month}`}>
+          <defs>
+            <linearGradient id="finInc" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#66bb6a" />
+              <stop offset="1" stopColor="#2e7d32" />
+            </linearGradient>
+            <linearGradient id="finExp" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#ef5350" />
+              <stop offset="1" stopColor="#b71c1c" />
+            </linearGradient>
+          </defs>
+          <line x1="0" y1="100" x2="300" y2="100" className="fin-grid-line" />
           {barData.map((d, i) => {
             const x = 10 + i * 48
             const hI = Math.round((d.income / barMax) * 90)
             const hE = Math.round((d.expense / barMax) * 90)
             return (
               <g key={d.month}>
-                <rect x={x} y={100 - hI} width={18} height={hI} fill="#4caf50" />
-                <rect x={x + 20} y={100 - hE} width={18} height={hE} fill="#f44336" />
-                <text x={x + 9} y={112} fontSize="8" textAnchor="middle">{d.month.slice(5)}</text>
+                <rect x={x} y={100 - hI} width={18} height={hI} rx="2" fill="url(#finInc)" className="fin-bar" style={{ animationDelay: `${i * 80}ms` }} />
+                <rect x={x + 20} y={100 - hE} width={18} height={hE} rx="2" fill="url(#finExp)" className="fin-bar" style={{ animationDelay: `${i * 80 + 40}ms` }} />
+                <text x={x + 9} y={112} fontSize="7" textAnchor="middle" className="fin-chart-label">{d.month.slice(5)}</text>
               </g>
             )
           })}
@@ -1795,9 +1813,9 @@ function FinanceTab({ lang, enabled, online, notify }: {
           <p>{s.finEmpty}</p>
         </div>
       ) : (
-        <ul className="tasks">
-          {transactions.map((t) => (
-            <li key={t.id} className="task">
+        <ul className="tasks fin-entries" key={`tx-${currency}-${month}-${filterCat}`}>
+          {transactions.map((t, ti) => (
+            <li key={t.id} className="task" style={{ animationDelay: `${Math.min(ti, 8) * 45}ms` }}>
               <div className="task-main">
                 <div className="task-body">
                   <div className="task-title">
