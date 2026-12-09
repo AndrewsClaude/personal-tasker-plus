@@ -8,11 +8,11 @@ Rules: `docs/mission/mission-rules.md` — непрерывное исполне
 
 ## Next Step
 
-Phase 1: зафиксировать схему данных и миграции, прогнать typecheck.
+Phase 2 in_progress: TDD finance API routes.
 
 ### Phase 1: Спека и данные
 
-**Status:** pending
+**Status:** complete
 
 - Цель: таблицы `transactions`, `wallets`, `money_goals` + миграции, типы в `shared/types.ts`.
 - Шаги:

@@ -1,17 +1,28 @@
 import type {
   Category,
   Effort,
+  FinanceCategory,
+  FinanceCurrency,
+  MoneyGoal,
+  MoneyGoalType,
   Priority,
   Recurrence,
   Task,
   TaskKind,
+  Transaction,
+  TransactionType,
+  Wallet,
 } from '../shared/types'
 import {
   CATEGORIES,
   EFFORTS,
+  FINANCE_CATEGORIES,
+  FINANCE_CURRENCIES,
+  MONEY_GOAL_TYPES,
   PRIORITIES,
   RECURRENCES,
   TASK_KINDS,
+  TRANSACTION_TYPES,
 } from '../shared/types'
 
 const schema = [
@@ -51,6 +62,38 @@ const schema = [
   )`,
   `CREATE INDEX IF NOT EXISTS tasks_owner_created ON tasks(owner_sub, created_at DESC, id DESC)`,
   `CREATE INDEX IF NOT EXISTS tasks_owner_due ON tasks(owner_sub, due_date, completed)`,
+  `CREATE TABLE IF NOT EXISTS transactions (
+    id TEXT PRIMARY KEY,
+    owner_sub TEXT NOT NULL,
+    type TEXT NOT NULL,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT '',
+    txn_date TEXT NOT NULL,
+    comment TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS wallets (
+    owner_sub TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    base_amount REAL NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (owner_sub, currency)
+  )`,
+  `CREATE TABLE IF NOT EXISTS money_goals (
+    id TEXT PRIMARY KEY,
+    owner_sub TEXT NOT NULL,
+    title TEXT NOT NULL,
+    type TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    target_amount REAL NOT NULL,
+    deadline TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS transactions_owner_date ON transactions(owner_sub, txn_date DESC, id DESC)`,
+  `CREATE INDEX IF NOT EXISTS goals_owner ON money_goals(owner_sub, created_at DESC, id DESC)`,
 ]
 
 /** Added after launch; existing databases get them via ALTER TABLE. */
@@ -71,6 +114,41 @@ const migrations = [
   // before the ALTER above, and indexing a not-yet-added column fails the
   // whole batch, taking every data route down with a 500.
   `CREATE INDEX IF NOT EXISTS tasks_due_reminders ON tasks(reminder_sent_at) WHERE reminder_sent_at IS NULL`,
+  // Finance tables (Mission 1 Phase 1): CREATE IF NOT EXISTS is idempotent,
+  // so old databases without these tables heal via the schema batch above
+  // and this migration is a second safety net.
+  `CREATE TABLE IF NOT EXISTS transactions (
+    id TEXT PRIMARY KEY,
+    owner_sub TEXT NOT NULL,
+    type TEXT NOT NULL,
+    amount REAL NOT NULL,
+    currency TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT '',
+    txn_date TEXT NOT NULL,
+    comment TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS wallets (
+    owner_sub TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    base_amount REAL NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (owner_sub, currency)
+  )`,
+  `CREATE TABLE IF NOT EXISTS money_goals (
+    id TEXT PRIMARY KEY,
+    owner_sub TEXT NOT NULL,
+    title TEXT NOT NULL,
+    type TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    target_amount REAL NOT NULL,
+    deadline TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS transactions_owner_date ON transactions(owner_sub, txn_date DESC, id DESC)`,
+  `CREATE INDEX IF NOT EXISTS goals_owner ON money_goals(owner_sub, created_at DESC, id DESC)`,
 ]
 
 const ready = new WeakMap<D1Database, Promise<void>>()
@@ -225,5 +303,118 @@ export function isValidTags(value: unknown): value is string[] {
     value.every(
       (t) => typeof t === 'string' && t.trim().length > 0 && t.length <= 30,
     )
+  )
+}
+
+export type TransactionRow = {
+  id: string
+  type: string
+  amount: number
+  currency: string
+  category: string
+  txn_date: string
+  comment: string | null
+  created_at: number
+  updated_at: number
+}
+
+export type WalletRow = {
+  currency: string
+  base_amount: number
+  updated_at: number
+}
+
+export type MoneyGoalRow = {
+  id: string
+  title: string
+  type: string
+  currency: string
+  target_amount: number
+  deadline: string | null
+  created_at: number
+  updated_at: number
+}
+
+export const mapTransaction = (row: TransactionRow): Transaction => ({
+  id: row.id,
+  type: asEnum<TransactionType>(row.type, TRANSACTION_TYPES, 'expense'),
+  amount: row.amount,
+  currency: asEnum<FinanceCurrency>(row.currency, FINANCE_CURRENCIES, 'RUB'),
+  category: asEnum<FinanceCategory>(row.category, FINANCE_CATEGORIES, ''),
+  date: row.txn_date,
+  comment: row.comment ?? '',
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+})
+
+export const mapWallet = (row: WalletRow): Wallet => ({
+  currency: asEnum<FinanceCurrency>(row.currency, FINANCE_CURRENCIES, 'RUB'),
+  baseAmount: row.base_amount,
+  updatedAt: row.updated_at,
+})
+
+export const mapMoneyGoal = (row: MoneyGoalRow): MoneyGoal => ({
+  id: row.id,
+  title: row.title,
+  type: asEnum<MoneyGoalType>(row.type, MONEY_GOAL_TYPES, 'saving'),
+  currency: asEnum<FinanceCurrency>(row.currency, FINANCE_CURRENCIES, 'RUB'),
+  targetAmount: row.target_amount,
+  deadline: row.deadline,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+})
+
+export function isValidFinanceCurrency(
+  value: unknown,
+): value is FinanceCurrency {
+  return (
+    typeof value === 'string' &&
+    (FINANCE_CURRENCIES as readonly string[]).includes(value)
+  )
+}
+
+export function isValidTransactionType(
+  value: unknown,
+): value is TransactionType {
+  return (
+    typeof value === 'string' &&
+    (TRANSACTION_TYPES as readonly string[]).includes(value)
+  )
+}
+
+export function isValidMoneyGoalType(value: unknown): value is MoneyGoalType {
+  return (
+    typeof value === 'string' &&
+    (MONEY_GOAL_TYPES as readonly string[]).includes(value)
+  )
+}
+
+export function isValidFinanceAmount(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    value <= 1_000_000_000_000
+  )
+}
+
+export function isValidFinanceCategory(
+  value: unknown,
+): value is FinanceCategory {
+  return (
+    typeof value === 'string' &&
+    (FINANCE_CATEGORIES as readonly string[]).includes(value)
+  )
+}
+
+export function isValidFinanceComment(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 500
+}
+
+export function isValidMoneyGoalTitle(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.trim().length <= 200
   )
 }

@@ -66,3 +66,64 @@ export const RECURRENCES: Recurrence[] = [
   'yearly',
 ]
 export const CATEGORIES: Category[] = ['', 'work', 'personal', 'shopping']
+
+export type FinanceCurrency = 'RUB' | 'EUR' | 'USD'
+export type TransactionType = 'income' | 'expense'
+export type MoneyGoalType = 'saving' | 'limit'
+export type FinanceCategory =
+  | ''
+  | 'food'
+  | 'transport'
+  | 'housing'
+  | 'health'
+  | 'entertainment'
+  | 'shopping'
+  | 'salary'
+  | 'other'
+
+export type Transaction = {
+  id: string
+  type: TransactionType
+  amount: number
+  currency: FinanceCurrency
+  category: FinanceCategory
+  /** YYYY-MM-DD */
+  date: string
+  /** up to 500 chars */
+  comment: string
+  createdAt: number
+  updatedAt: number
+}
+
+export type Wallet = {
+  currency: FinanceCurrency
+  baseAmount: number
+  updatedAt: number
+}
+
+export type MoneyGoal = {
+  id: string
+  title: string
+  type: MoneyGoalType
+  currency: FinanceCurrency
+  targetAmount: number
+  /** YYYY-MM-DD or null */
+  deadline: string | null
+  createdAt: number
+  updatedAt: number
+}
+
+export const FINANCE_CURRENCIES: FinanceCurrency[] = ['RUB', 'EUR', 'USD']
+export const TRANSACTION_TYPES: TransactionType[] = ['income', 'expense']
+export const MONEY_GOAL_TYPES: MoneyGoalType[] = ['saving', 'limit']
+export const FINANCE_CATEGORIES: FinanceCategory[] = [
+  '',
+  'food',
+  'transport',
+  'housing',
+  'health',
+  'entertainment',
+  'shopping',
+  'salary',
+  'other',
+]
