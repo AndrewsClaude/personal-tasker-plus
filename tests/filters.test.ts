@@ -110,11 +110,7 @@ test('new-first is the permanent secondary order inside any sort', () => {
   expect(filterTasks(samePrio, { ...all, sort: 'priority' }).map((t) => t.id)).toEqual(['p2', 'p1'])
 })
 
-test('sorting puts important active first, or follows the chosen mode', () => {
-  const smart = filterTasks(tasks, { ...all, sort: 'smart' }).map((t) => t.id)
-  expect(smart[0]).toBe('a') // important + due today beats everything active
-  expect(smart.slice(-2).sort()).toEqual(['e', 'f']) // completed sink to the bottom
-
+test('sorting follows the chosen mode', () => {
   const byDate = filterTasks(tasks, { ...all, sort: 'date' }).map((t) => t.id)
   expect(byDate.slice(0, 2)).toEqual(['b', 'c']) // 12-01 first; 12-07 ties go new-first
 

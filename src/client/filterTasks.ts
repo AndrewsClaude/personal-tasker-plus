@@ -7,7 +7,7 @@ export type ChipFilter =
   | 'nodate'
   | 'todaydone'
   | null
-export type SortMode = 'smart' | 'date' | 'title' | 'priority' | 'new'
+export type SortMode = 'date' | 'title' | 'priority' | 'new'
 
 export type FilterOptions = {
   status: StatusFilter
@@ -89,15 +89,7 @@ export function filterTasks(top: Task[], o: FilterOptions): Task[] {
           newFirst(a, b),
       )
     case 'new':
-      return arr.sort((a, b) => b.createdAt - a.createdAt)
     default:
-      return arr.sort((a, b) => {
-        if (a.completed !== b.completed) return a.completed ? 1 : -1
-        if (Boolean(a.important) !== Boolean(b.important))
-          return a.important ? -1 : 1
-        if ((a.dueDate ?? '') !== (b.dueDate ?? ''))
-          return (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999')
-        return b.createdAt - a.createdAt
-      })
+      return arr.sort((a, b) => b.createdAt - a.createdAt)
   }
 }
