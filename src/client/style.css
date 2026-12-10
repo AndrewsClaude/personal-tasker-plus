@@ -241,6 +241,7 @@ button.metric { text-align: left; cursor: pointer; }
   --veil: linear-gradient(rgba(255,253,248,.88), rgba(255,253,248,.74));
   --ph: none;
   background-image: var(--veil), var(--ph);
+  color: #232825;
 }
 .dash .metric-total { --ph: url(/dash-total.jpg); }
 .dash .metric-pending { --ph: url(/dash-pending.jpg); }
@@ -249,6 +250,8 @@ button.metric { text-align: left; cursor: pointer; }
 html[data-theme='glass'] .dash .metric {
   text-shadow: 0 1px 10px rgba(0,0,0,.8), 0 0 2px rgba(0,0,0,.9);
   --veil: linear-gradient(rgba(10,8,20,.46), rgba(10,8,20,.30));
+  background-image: var(--veil), var(--ph);
+  color: #fff;
 }
 /* Hover: the card lifts slightly toward the user. Restrained, no jumps.
    Motion disabled entirely under prefers-reduced-motion. */
