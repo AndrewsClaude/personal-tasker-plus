@@ -1537,6 +1537,9 @@ function FinanceTab({ lang, enabled, online, notify }: {
     }
   }
 
+  const amountNum = Number(amount)
+  const amountBad =
+    amount.trim() !== '' && (!Number.isFinite(amountNum) || amountNum <= 0)
   function submit(e: React.FormEvent) {
     e.preventDefault()
     const value = Number(amount)
@@ -1613,8 +1616,10 @@ function FinanceTab({ lang, enabled, online, notify }: {
     void write(() => request(`/api/finance/goals/${id}`, { method: 'DELETE' }))
   }
 
-  const catLabel = (c: string) =>
+    const catLabel = (c: string) =>
     c === '' ? '—' : (s.finCat[c as keyof typeof s.finCat] ?? c)
+  // Zero, negative or unreadable amounts cannot be saved: the button stays
+  // inactive and a short message explains why (server rejects them too).
   const pieData = groupByCategory(transactions, 'expense')
   const pieTotal = pieData.reduce((sum, d) => sum + d.total, 0)
   const months6 = lastMonths(month, 6)
@@ -1829,6 +1834,9 @@ function FinanceTab({ lang, enabled, online, notify }: {
             <input type="date" value={date} disabled={disabled} onChange={(e) => setDate(e.target.value)} />
           </label>
         </div>
+        {amountBad && (
+          <p className="hint warn">{s.finAmountBad}</p>
+        )}
         <div className="choice-row" role="group" aria-label={s.finType}>
           {(['income', 'expense'] as const).map((t) => (
             <button
@@ -1870,7 +1878,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
         </div>
         {error && <p role="alert" className="error">{error}</p>}
         <div className="form-footer">
-          <button disabled={disabled || !amount}>{busy ? s.saving : s.finAdd}</button>
+          <button disabled={disabled || amountBad || !amount.trim()}>{busy ? s.saving : s.finAdd}</button>
         </div>
       </form>
       <div className="filters">
@@ -2474,19 +2482,6 @@ function App() {
     return { days: n, totalDone: tasks.filter((t) => t.completed).length }
   }, [tasks])
 
-  const badgeRules = useMemo(() => {
-    return [
-      streak.totalDone >= 1,
-      streak.totalDone >= 10,
-      streak.totalDone >= 50,
-      streak.totalDone >= 100,
-      streak.days >= 3,
-      streak.days >= 7,
-      streak.days >= 30,
-      summary.rate === 100 && summary.total >= 5,
-    ]
-  }, [streak, summary])
-
   const selectedLabel = useMemo(() => {
     const [y, m, d] = selectedDate.split('-').map(Number)
     return new Date(y, m - 1, d).toLocaleDateString(LOCALE[lang], {
@@ -2936,14 +2931,6 @@ function App() {
                     {s.streakNow} <strong>{streak.days} {daysWord(streak.days, lang)}</strong> •{' '}
                     {s.streakTotal} <strong>{streak.totalDone}</strong>
                   </p>
-                  <ul className="badges">
-                    {s.badges.map((b, i) => (
-                      <li key={b.name} className={badgeRules[i] ? 'earned' : 'locked'}>
-                        <strong>{b.name}</strong>
-                        <small>{badgeRules[i] ? b.desc : `🔒 ${b.desc}`}</small>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
               )}
             </div>

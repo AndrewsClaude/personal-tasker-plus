@@ -314,11 +314,6 @@ form .error { margin: 12px 0 0; }
 .toast-action { background: transparent; border: 1px solid rgba(255,255,255,.55); color: #fff; border-radius: 10px; font-weight: 700; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
-.badges { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.badges li { border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; border: 1px solid #e2e3d5; }
-.badges li.earned { background: #eef5e9; }
-.badges li.locked { opacity: .65; }
-.badges small { font-size: 11px; color: #757d70; }
 /* ---------- glass theme (3D glassmorphism) ---------- */
 /* Recipe (per guide): fill #FFFFFF 20%, blur 40px, border #FFFFFF 30%,
    radius 24px, inner glow 0 0 20px #FFFFFF 20%, shadow 0 20px 40px #000 30%. */
@@ -341,7 +336,7 @@ html[data-theme='glass'] section, html[data-theme='glass'] .card, html[data-them
   box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 0 20px rgba(255,255,255,.08), 0 20px 40px rgba(0,0,0,.45);
   color: #fff;
 }
-html[data-theme='glass'] .wordmark .sync, html[data-theme='glass'] .pill, html[data-theme='glass'] .sel-count, html[data-theme='glass'] .chip, html[data-theme='glass'] .choice, html[data-theme='glass'] .prio, html[data-theme='glass'] .effort, html[data-theme='glass'] .seg, html[data-theme='glass'] .draft-subs li, html[data-theme='glass'] .tmpl-list li, html[data-theme='glass'] .focus-presets button, html[data-theme='glass'] .tag-mini, html[data-theme='glass'] .feat-icon, html[data-theme='glass'] .task-notes, html[data-theme='glass'] .notes-preview, html[data-theme='glass'] .badges li {
+html[data-theme='glass'] .wordmark .sync, html[data-theme='glass'] .pill, html[data-theme='glass'] .sel-count, html[data-theme='glass'] .chip, html[data-theme='glass'] .choice, html[data-theme='glass'] .prio, html[data-theme='glass'] .effort, html[data-theme='glass'] .seg, html[data-theme='glass'] .draft-subs li, html[data-theme='glass'] .tmpl-list li, html[data-theme='glass'] .focus-presets button, html[data-theme='glass'] .tag-mini, html[data-theme='glass'] .feat-icon, html[data-theme='glass'] .task-notes, html[data-theme='glass'] .notes-preview {
   background: rgba(10,10,16,.55);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
@@ -401,7 +396,6 @@ html[data-theme='glass'] .battery span.on { background: linear-gradient(135deg, 
 html[data-theme='glass'] .switch .track { background: rgba(255,255,255,.25); }
 html[data-theme='glass'] .switch input:checked + .track { background: linear-gradient(135deg, #9333ea, #db2777); }
 html[data-theme='glass'] .feat { border-color: rgba(255,255,255,.25); }
-html[data-theme='glass'] .badges li.earned { background: rgba(63,165,92,.30); border-color: rgba(255,255,255,.40); box-shadow: inset 0 0 20px rgba(255,255,255,.15), 0 0 24px rgba(63,165,92,.35); }
 html[data-theme='glass'] .tag { background: rgba(255,255,255,.20); border: 1px solid rgba(255,255,255,.35); color: #e8f3ff; }
 html[data-theme='glass'] .task-cat { color: #9ec5ff; }
 html[data-theme='glass'] .task-cat.cat-personal { color: #7fe0a0; }

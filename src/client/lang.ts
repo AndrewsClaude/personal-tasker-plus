@@ -144,8 +144,8 @@ const ru = {
   fTmplD: 'Сохраняйте и переиспользуйте частые задачи.',
   fFocus: 'Фокус-таймер',
   fFocusD: 'Запустите помидоро или фокус-сессию.',
-  fStreak: 'Серии и достижения',
-  fStreakD: 'Следите за прогрессом и получайте награды.',
+  fStreak: 'Серии',
+  fStreakD: 'Следите за прогрессом.',
   appT: 'Приложение',
   appD: 'Установите Tasker на телефон или ПК: своя иконка, отдельный запуск и чтение списка без сети. Кнопка появится, когда браузер предложит установку.',
   installNow: '📲 Установить',
@@ -160,6 +160,7 @@ const ru = {
   finWalletSave: 'Сохранить кошелёк',
   finAdd: 'Добавить запись',
   finAmount: 'Сумма',
+  finAmountBad: 'Сумма должна быть больше нуля.',
   finType: 'Тип',
   finIncomeOpt: 'Доход',
   finExpenseOpt: 'Расход',
@@ -258,16 +259,6 @@ const ru = {
     salary: 'Зарплата',
     other: 'Другое',
   },
-  badges: [
-    { name: '🎯 Первый шаг', desc: 'Выполните первую задачу' },
-    { name: '🔟 Десятка', desc: '10 выполненных задач' },
-    { name: '⭐ Полсотни', desc: '50 выполненных задач' },
-    { name: '💯 Сотня', desc: '100 выполненных задач' },
-    { name: '🔥 Серия ×3', desc: '3 дня подряд' },
-    { name: '🔥 Серия ×7', desc: '7 дней подряд' },
-    { name: '🏆 Серия ×30', desc: '30 дней подряд' },
-    { name: '✨ Идеально', desc: '100% при 5+ задачах' },
-  ],
 }
 
 export type Strings = typeof ru
@@ -414,8 +405,8 @@ const en: Strings = {
   fTmplD: 'Save and reuse frequent tasks.',
   fFocus: 'Focus timer',
   fFocusD: 'Start a pomodoro or focus session.',
-  fStreak: 'Streaks & achievements',
-  fStreakD: 'Track progress and earn badges.',
+  fStreak: 'Streaks',
+  fStreakD: 'Track your progress.',
   appT: 'App',
   appD: 'Install Tasker on your phone or PC: home-screen icon, standalone launch and offline reading. The button appears when the browser offers installation.',
   installNow: '📲 Install',
@@ -430,6 +421,7 @@ const en: Strings = {
   finWalletSave: 'Save wallet',
   finAdd: 'Add entry',
   finAmount: 'Amount',
+  finAmountBad: 'The amount must be greater than zero.',
   finType: 'Type',
   finIncomeOpt: 'Income',
   finExpenseOpt: 'Expense',
@@ -528,16 +520,6 @@ const en: Strings = {
     salary: 'Salary',
     other: 'Other',
   },
-  badges: [
-    { name: '🎯 First step', desc: 'Complete your first task' },
-    { name: '🔟 Ten', desc: '10 completed tasks' },
-    { name: '⭐ Fifty', desc: '50 completed tasks' },
-    { name: '💯 Hundred', desc: '100 completed tasks' },
-    { name: '🔥 Streak ×3', desc: '3 days in a row' },
-    { name: '🔥 Streak ×7', desc: '7 days in a row' },
-    { name: '🏆 Streak ×30', desc: '30 days in a row' },
-    { name: '✨ Perfect', desc: '100% with 5+ tasks' },
-  ],
 }
 
 export const STR: Record<Lang, Strings> = { ru, en }

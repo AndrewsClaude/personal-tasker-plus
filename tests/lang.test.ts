@@ -14,8 +14,6 @@ test('english dictionary mirrors every russian key', () => {
       Object.keys(STR.ru[group]).sort(),
     )
   }
-  expect(STR.en.badges).toHaveLength(STR.ru.badges.length)
-  expect(STR.en.badges.every((b) => b.name && b.desc)).toBe(true)
 })
 
 test('russian plurals follow the 1/2-4/5+ rule with teens exception', () => {
