@@ -112,11 +112,17 @@ const pastReminder = (dueDate: string, dueTime: string): boolean => {
   return Boolean(dueDate && (dueDate < t || (dueDate === t && dueTime && dueTime <= nowHM())))
 }
 
-function scrollToId(id: string, ms: number) {
+function scrollToFirst(ids: string[], ms: number) {
   window.setTimeout(() => {
+    const el = ids.map((id) => document.getElementById(id)).find(Boolean)
+    if (!el) return
     const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    document.getElementById(id)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+    el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
   }, ms)
+}
+
+function scrollToId(id: string, ms: number) {
+  scrollToFirst([id], ms)
 }
 
 function dayKey(d: Date): string {
@@ -2401,7 +2407,7 @@ function App() {
     setQuery('')
     setTab('tasks')
     // The dashboard promises a subsection, not just the tab.
-    scrollToId('tasks-list', 80)
+    scrollToFirst(['tasks-list', 'tasks-empty'], 80)
   }
 
   // Quick action: open Finance, then glide to the entry form. The form sits
@@ -2752,7 +2758,7 @@ function App() {
           {!loaded ? (
             <p className="empty">{s.loading}</p>
           ) : tasksTab.length === 0 ? (
-            <div className="empty" id="tasks-list">
+            <div className="empty" id="tasks-empty">
               <span aria-hidden="true">✳</span>
               <h3>{s.emptyTitle}</h3>
               <p>{s.emptyDesc}</p>
