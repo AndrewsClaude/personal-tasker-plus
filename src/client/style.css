@@ -237,15 +237,19 @@ button.metric { text-align: left; cursor: pointer; }
 .dash .metric strong { font-size: 36px; font-weight: 800; line-height: 1; }
 .dash .metric span:last-child { font-size: 16px; font-weight: 700; color: inherit; }
 /* Light veil keeps the number readable over the photo. */
-.dash .metric-total { background-image: linear-gradient(rgba(255,253,248,.88), rgba(255,253,248,.74)), url(/dash-total.jpg); }
-.dash .metric-pending { background-image: linear-gradient(rgba(255,253,248,.88), rgba(255,253,248,.74)), url(/dash-pending.jpg); }
-.dash .metric-today { background-image: linear-gradient(rgba(255,253,248,.88), rgba(255,253,248,.74)), url(/dash-today.jpg); }
-.dash .metric-overdue { background-image: linear-gradient(rgba(255,253,248,.88), rgba(255,253,248,.74)), url(/dash-overdue.jpg); }
-html[data-theme='glass'] .dash .metric { text-shadow: 0 1px 10px rgba(0,0,0,.8), 0 0 2px rgba(0,0,0,.9); }
-html[data-theme='glass'] .dash .metric-total { background-image: linear-gradient(rgba(10,8,20,.46), rgba(10,8,20,.30)), url(/dash-total.jpg); }
-html[data-theme='glass'] .dash .metric-pending { background-image: linear-gradient(rgba(10,8,20,.46), rgba(10,8,20,.30)), url(/dash-pending.jpg); }
-html[data-theme='glass'] .dash .metric-today { background-image: linear-gradient(rgba(10,8,20,.46), rgba(10,8,20,.30)), url(/dash-today.jpg); }
-html[data-theme='glass'] .dash .metric-overdue { background-image: linear-gradient(rgba(10,8,20,.46), rgba(10,8,20,.30)), url(/dash-overdue.jpg); }
+.dash .metric {
+  --veil: linear-gradient(rgba(255,253,248,.88), rgba(255,253,248,.74));
+  --ph: none;
+  background-image: var(--veil), var(--ph);
+}
+.dash .metric-total { --ph: url(/dash-total.jpg); }
+.dash .metric-pending { --ph: url(/dash-pending.jpg); }
+.dash .metric-today { --ph: url(/dash-today.jpg); }
+.dash .metric-overdue { --ph: url(/dash-overdue.jpg); }
+html[data-theme='glass'] .dash .metric {
+  text-shadow: 0 1px 10px rgba(0,0,0,.8), 0 0 2px rgba(0,0,0,.9);
+  --veil: linear-gradient(rgba(10,8,20,.46), rgba(10,8,20,.30));
+}
 /* Hover: the card lifts slightly toward the user. Restrained, no jumps.
    Motion disabled entirely under prefers-reduced-motion. */
 .dash .metric { transition: transform .18s ease-out, box-shadow .18s ease-out, filter .18s ease-out; }

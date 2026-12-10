@@ -99,6 +99,26 @@ function storePendingDeleteIds(ids: string[]) {
 
 const pad2 = (n: number) => `${n}`.padStart(2, '0')
 
+const badOrder = (s?: string | null, e?: string | null) => Boolean(s && e && e < s)
+
+const nowHM = () => {
+  const n = new Date()
+  return `${pad2(n.getHours())}:${pad2(n.getMinutes())}`
+}
+
+/** A reminder pointing at an earlier date, or at today's time that already passed. */
+const pastReminder = (dueDate: string, dueTime: string): boolean => {
+  const t = todayStr()
+  return Boolean(dueDate && (dueDate < t || (dueDate === t && dueTime && dueTime <= nowHM())))
+}
+
+function scrollToId(id: string, ms: number) {
+  window.setTimeout(() => {
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.getElementById(id)?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+  }, ms)
+}
+
 function dayKey(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 }
@@ -360,20 +380,10 @@ function TaskForm({
     }
   }
 
-  const timeBlockBad = Boolean(
-    form.timeStart && form.timeEnd && form.timeEnd < form.timeStart,
-  )
+  const timeBlockBad = badOrder(form.timeStart, form.timeEnd)
   // A reminder cannot point at the past: same-day times at or before now
   // count as past, and any earlier date does too.
-  const nowHM = (() => {
-    const n = new Date()
-    return `${pad2(n.getHours())}:${pad2(n.getMinutes())}`
-  })()
-  const reminderPast = Boolean(
-    form.dueDate &&
-    (form.dueDate < todayStr() ||
-      (form.dueDate === todayStr() && form.dueTime && form.dueTime <= nowHM)),
-  )
+  const reminderPast = pastReminder(form.dueDate, form.dueTime)
 
   const off = disabled || busy
   return (
@@ -811,10 +821,8 @@ function TaskCard({
   const [timeStart, setTimeStart] = useState(task.timeStart ?? '')
   const [timeEnd, setTimeEnd] = useState(task.timeEnd ?? '')
   const [notes, setNotes] = useState(task.notes)
-  const [editError, setEditError] = useState('')
 
   function resetEdit() {
-    setEditError('')
     setTitle(task.title)
     setDescription(task.description)
     setDueDate(task.dueDate ?? '')
@@ -867,10 +875,7 @@ function TaskCard({
 
   async function saveEdit(e: React.FormEvent) {
     e.preventDefault()
-    if (timeStart && timeEnd && timeEnd < timeStart) {
-      setEditError(s.timeOrderBad)
-      return
-    }
+    if (badOrder(timeStart, timeEnd)) return
     await patch({
       title: title.trim() || task.title,
       description: description.trim(),
@@ -950,11 +955,8 @@ function TaskCard({
                 <input type="time" value={timeEnd} aria-label={s.blockEnd} min={timeStart || undefined} onChange={(e) => setTimeEnd(e.target.value)} />
               </div>
               <textarea value={notes} maxLength={5000} placeholder={s.notesEditPh} onChange={(e) => setNotes(e.target.value)} />
-              {timeStart && timeEnd && timeEnd < timeStart && (
+              {badOrder(timeStart, timeEnd) && (
                 <p role="alert" className="error">{s.timeOrderBad}</p>
-              )}
-              {editError && (
-                <p role="alert" className="error">{editError}</p>
               )}
               <div className="edit-actions">
                 <button type="submit" disabled={busy}>{s.save}</button>
@@ -1124,25 +1126,25 @@ function MonthCalendar({
   const [cursor, setCursor] = useState(() => selected.slice(0, 7))
   const [weeks2, setWeeks2] = useState(false)
   const today = todayStr()
-  // Calendar dots follow task priority: low = green, medium = yellow,
-  // high = red, none set = hollow with a green outline. When every task
-  // of the day is done, all dots turn gray.
+  // Dots follow task priority; gray when the whole day is done.
   const byDate = useMemo(() => {
-    const map = new Map<string, { dots: string[]; allDone: boolean }>()
-    const tasksOn = (date: string) => tasks.filter((t) => !t.parentId && t.dueDate === date)
+    const groups = new Map<string, Task[]>()
     for (const t of tasks) {
       if (!t.dueDate || t.parentId) continue
-      if (map.has(t.dueDate)) continue
-      const day = tasksOn(t.dueDate)
+      const g = groups.get(t.dueDate)
+      if (g) g.push(t)
+      else groups.set(t.dueDate, [t])
+    }
+    const order: Priority[] = ['high', 'medium', 'low']
+    const map = new Map<string, { dots: string[]; allDone: boolean }>()
+    for (const [date, day] of groups) {
       const prios = new Set(day.map((x) => x.priority ?? 'none'))
-      const order: Priority[] = ['high', 'medium', 'low']
-      const dots = [
-        ...order.filter((p) => prios.has(p)).map((p) => `dot p-${p}`),
-        ...(prios.has('none') ? ['dot p-none'] : []),
-      ]
-      map.set(t.dueDate, {
-        dots,
-        allDone: day.length > 0 && day.every((x) => x.completed),
+      map.set(date, {
+        dots: [
+          ...order.filter((p) => prios.has(p)).map((p) => `dot p-${p}`),
+          ...(prios.has('none') ? ['dot p-none'] : []),
+        ],
+        allDone: day.every((x) => x.completed),
       })
     }
     return map
@@ -2398,34 +2400,21 @@ function App() {
     setChip(patch.chip ?? null)
     setQuery('')
     setTab('tasks')
-    // The dashboard promises a subsection, not just the tab: after the
-    // switch, bring the list at the bottom of Tasker into view.
-    window.setTimeout(() => {
-      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      document
-        .getElementById('tasks-list')
-        ?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
-    }, 80)
+    // The dashboard promises a subsection, not just the tab.
+    scrollToId('tasks-list', 80)
   }
 
-    // Quick action: open Finance at the top, then glide down to the entry form.
-  // The form sits below async content (charts, goals), so scroll twice:
-  // once when the tab mounts, once more after the layout settles — but
-  // never yank the page if the user already scrolled elsewhere by hand.
+  // Quick action: open Finance, then glide to the entry form. The form sits
+  // below async content, so retry once after layout settles — unless the user
+  // already scrolled it into view by hand.
   function goFinanceAdd() {
     setTab('finance')
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const scrollToForm = (corrective: boolean) => {
+    scrollToId('fin-add', 150)
+    window.setTimeout(() => {
       const el = document.getElementById('fin-add')
-      if (!el) return
-      if (corrective) {
-        const top = el.getBoundingClientRect().top
-        if (top < 0 || top < window.innerHeight * 0.5) return
-      }
-      el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
-    }
-    window.setTimeout(() => scrollToForm(false), 150)
-    window.setTimeout(() => scrollToForm(true), 900)
+      if (!el || el.getBoundingClientRect().top < window.innerHeight * 0.5) return
+      scrollToId('fin-add', 0)
+    }, 900)
   }
 
   /* ----- derived ----- */

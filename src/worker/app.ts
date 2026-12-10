@@ -58,6 +58,14 @@ type LangReq = { req: { header: (name: string) => string | undefined } }
 const msg = (c: LangReq, key: keyof ApiStrings): string =>
   API_STR[parseApiLang(c.req.header('Accept-Language'))][key]
 
+// A block cannot end before it starts. '' means "unset", like null.
+const badTimeOrder = (start: unknown, end: unknown) =>
+  typeof start === 'string' &&
+  start !== '' &&
+  typeof end === 'string' &&
+  end !== '' &&
+  end < start
+
 const FULL_COLUMNS =
   'id, title, description, kind, due_date, due_time, completed, important, parent_id, created_at, updated_at, priority, effort, category, tags, notes, recurrence, reminder_time, time_start, time_end, completed_at'
 
@@ -343,14 +351,7 @@ export function createApp(authenticate: Authenticate = currentUser) {
       )
         return c.json({ error: msg(c, 'badTime') }, 400)
     }
-    // A block cannot end before it starts. '' means "unset", like null.
-    const timePair = (start: unknown, end: unknown) =>
-      typeof start === 'string' &&
-      start !== '' &&
-      typeof end === 'string' &&
-      end !== '' &&
-      end < start
-    if (timePair(input.timeStart, input.timeEnd))
+    if (badTimeOrder(input.timeStart, input.timeEnd))
       return c.json({ error: msg(c, 'badTimeOrder') }, 400)
 
     const title =
@@ -473,7 +474,7 @@ export function createApp(authenticate: Authenticate = currentUser) {
           : ((input.parentId ?? null) as string | null)
       // PATCH may move only one side: compare against the stored other half.
       if (
-        timePair(
+        badTimeOrder(
           input.timeStart === undefined ? existing.time_start : timeStart,
           input.timeEnd === undefined ? existing.time_end : timeEnd,
         )
