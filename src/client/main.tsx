@@ -2292,6 +2292,14 @@ function App() {
     setChip(patch.chip ?? null)
     setQuery('')
     setTab('tasks')
+    // The dashboard promises a subsection, not just the tab: after the
+    // switch, bring the list at the bottom of Tasker into view.
+    window.setTimeout(() => {
+      const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      document
+        .getElementById('tasks-list')
+        ?.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+    }, 80)
   }
 
   /* ----- derived ----- */
@@ -2623,14 +2631,14 @@ function App() {
           {!loaded ? (
             <p className="empty">{s.loading}</p>
           ) : tasksTab.length === 0 ? (
-            <div className="empty">
+            <div className="empty" id="tasks-list">
               <span aria-hidden="true">✳</span>
               <h3>{s.emptyTitle}</h3>
               <p>{s.emptyDesc}</p>
               <p><button onClick={() => focusTitle(taskTitleRef)}>{s.emptyCta}</button></p>
             </div>
           ) : (
-            <ul className="tasks">
+            <ul className="tasks" id="tasks-list">
               {tasksTab.map((t) => (
                 <TaskCard
                   key={t.id}
