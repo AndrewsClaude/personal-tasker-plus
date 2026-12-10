@@ -164,6 +164,7 @@ html[data-theme='glass'] .day.alldone:not(.selected) { background: rgba(63,165,9
 .switch input:checked + .track::after { left: 19px; }
 .switch input:disabled + .track { opacity: .5; }
 .hint.warn { color: #b0453d; }
+html[data-theme="glass"] .hint.warn { color: #ffb4ab; }
 .timeblock { display: flex; gap: 10px; align-items: flex-end; }
 .timeblock label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #757d70; flex: 1; }
 .timeblock input { border: 1px solid #dfe2d2; border-radius: 10px; padding: 10px; font: inherit; min-height: 42px; background: #fff; color: inherit; }
