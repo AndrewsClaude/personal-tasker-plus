@@ -185,6 +185,18 @@ ul.tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-directio
 .quick button { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #fffdf8; color: #4c554a; border: 1px solid #e2e3d5; font-size: 12px; }
 .quick button span { font-size: 18px; }
 button.metric { text-align: left; cursor: pointer; }
+/* ---------- dashboard cards (Home) ---------- */
+/* Number big on the left, label big and bold on the right. No icons.
+   Finance tab keeps the base column .metric layout. */
+.dash .metric {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  min-height: 96px;
+}
+.dash .metric strong { font-size: 36px; font-weight: 800; line-height: 1; }
+.dash .metric span:last-child { font-size: 16px; font-weight: 700; color: inherit; }
 .focus-custom { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
 .focus-custom label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #757d70; }
 .focus-custom input { width: 64px; border: 1px solid #dfe2d2; border-radius: 10px; padding: 8px; font: inherit; min-height: 40px; background: #fff; color: inherit; }

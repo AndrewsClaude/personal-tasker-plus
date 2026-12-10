@@ -2450,25 +2450,21 @@ function App() {
             {new Date().toLocaleDateString(LOCALE[lang], { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
           <h2 className="home-title">Tasker</h2>
-          <div className="metrics">
-            <button className="metric" onClick={() => goTasks({ status: 'all', kind: 'all', chip: null })}>
-              <span className="metric-icon blue">☰</span>
-              <strong className="blue">{summary.total}</strong>
+          <div className="metrics dash">
+            <button className="metric metric-total" onClick={() => goTasks({ status: 'all', kind: 'all', chip: null })}>
+              <strong>{summary.total}</strong>
               <span>{s.mTotal}</span>
             </button>
-            <button className="metric" onClick={() => goTasks({ status: 'active', kind: 'all', chip: null })}>
-              <span className="metric-icon orange">◷</span>
-              <strong className="orange">{summary.pending}</strong>
+            <button className="metric metric-pending" onClick={() => goTasks({ status: 'active', kind: 'all', chip: null })}>
+              <strong>{summary.pending}</strong>
               <span>{s.mPending}</span>
             </button>
-            <button className="metric" onClick={() => goTasks({ status: 'all', kind: 'all', chip: 'todaydone' })}>
-              <span className="metric-icon green">✓</span>
-              <strong className="green">{summary.doneToday}</strong>
+            <button className="metric metric-today" onClick={() => goTasks({ status: 'all', kind: 'all', chip: 'todaydone' })}>
+              <strong>{summary.doneToday}</strong>
               <span>{s.mDoneToday}</span>
             </button>
-            <button className="metric" onClick={() => goTasks({ status: 'all', kind: 'all', chip: 'overdue' })}>
-              <span className="metric-icon red">⚠</span>
-              <strong className="red">{summary.overdue}</strong>
+            <button className="metric metric-overdue" onClick={() => goTasks({ status: 'all', kind: 'all', chip: 'overdue' })}>
+              <strong>{summary.overdue}</strong>
               <span>{s.mOverdue}</span>
             </button>
           </div>
