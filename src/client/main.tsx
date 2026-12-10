@@ -1909,7 +1909,7 @@ function App() {
   const [kindFilter, setKindFilter] = useState<'all' | TaskKind>('all')
   const [chip, setChip] = useState<ChipFilter>(null)
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<'smart' | 'date' | 'title' | 'priority' | 'new'>('smart')
+  const [sort, setSort] = useState<'smart' | 'date' | 'title' | 'priority' | 'new'>('new')
   const [selectedDate, setSelectedDate] = useState(todayStr())
   const [error, setError] = useState('')
   const [lang, setLang] = useState<Lang>(detectLang)
@@ -2680,6 +2680,7 @@ function App() {
               onChange={(e) => setQuery(e.target.value)}
             />
             <select aria-label={s.sortAria} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+              <option value="new">{s.sortNew}</option>
               <option value="smart">{s.sortSmart}</option>
               <option value="date">{s.sortDate}</option>
               <option value="priority">{s.sortPrio}</option>

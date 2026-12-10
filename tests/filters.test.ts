@@ -92,13 +92,31 @@ test('search covers title, description, notes and tags', () => {
   expect(filterTasks(tasks, { ...all, query: 'нет-такого' })).toHaveLength(0)
 })
 
+test('new-first is the permanent secondary order inside any sort', () => {
+  const sameDate = [
+    mk({ id: 'o1', title: 'B', dueDate: '2026-12-07', createdAt: 100 }),
+    mk({ id: 'o2', title: 'A', dueDate: '2026-12-07', createdAt: 200 }),
+  ]
+  expect(filterTasks(sameDate, { ...all, sort: 'date' }).map((t) => t.id)).toEqual(['o2', 'o1'])
+  const sameTitle = [
+    mk({ id: 't1', title: 'Same', createdAt: 100 }),
+    mk({ id: 't2', title: 'Same', createdAt: 200 }),
+  ]
+  expect(filterTasks(sameTitle, { ...all, sort: 'title' }).map((t) => t.id)).toEqual(['t2', 't1'])
+  const samePrio = [
+    mk({ id: 'p1', title: 'x', priority: 'high', dueDate: '2026-12-07', createdAt: 100 }),
+    mk({ id: 'p2', title: 'y', priority: 'high', dueDate: '2026-12-07', createdAt: 200 }),
+  ]
+  expect(filterTasks(samePrio, { ...all, sort: 'priority' }).map((t) => t.id)).toEqual(['p2', 'p1'])
+})
+
 test('sorting puts important active first, or follows the chosen mode', () => {
   const smart = filterTasks(tasks, { ...all, sort: 'smart' }).map((t) => t.id)
   expect(smart[0]).toBe('a') // important + due today beats everything active
   expect(smart.slice(-2).sort()).toEqual(['e', 'f']) // completed sink to the bottom
 
   const byDate = filterTasks(tasks, { ...all, sort: 'date' }).map((t) => t.id)
-  expect(byDate.slice(0, 2)).toEqual(['b', 'a']) // 12-01 before 12-07, dateless last
+  expect(byDate.slice(0, 2)).toEqual(['b', 'c']) // 12-01 first; 12-07 ties go new-first
 
   const byPrio = filterTasks(tasks, { ...all, sort: 'priority' }).map((t) => t.id)
   expect(byPrio[0]).toBe('a') // only high priority

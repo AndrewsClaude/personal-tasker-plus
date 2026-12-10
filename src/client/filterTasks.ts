@@ -66,20 +66,27 @@ export function filterTasks(top: Task[], o: FilterOptions): Task[] {
         t.tags.some((tag) => tag.toLowerCase().includes(q)),
     )
   const arr = [...list]
+  // New-first is the permanent secondary rule: inside any chosen order,
+  // newer tasks come before older ones when the primary keys tie.
+  const newFirst = (a: Task, b: Task) => b.createdAt - a.createdAt
   switch (o.sort) {
     case 'title':
-      return arr.sort((a, b) => a.title.localeCompare(b.title, o.locale))
+      return arr.sort(
+        (a, b) => a.title.localeCompare(b.title, o.locale) || newFirst(a, b),
+      )
     case 'priority':
       return arr.sort(
         (a, b) =>
           PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
-          (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'),
+          (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') ||
+          newFirst(a, b),
       )
     case 'date':
       return arr.sort(
         (a, b) =>
           (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') ||
-          (a.dueTime ?? '').localeCompare(b.dueTime ?? ''),
+          (a.dueTime ?? '').localeCompare(b.dueTime ?? '') ||
+          newFirst(a, b),
       )
     case 'new':
       return arr.sort((a, b) => b.createdAt - a.createdAt)
