@@ -340,7 +340,7 @@ function TaskForm({
           recurrence: form.recurrence,
           dueDate: form.dueDate || null,
           dueTime: form.dueTime || null,
-          reminderTime: form.reminderOn && form.reminderTime ? form.reminderTime : null,
+          reminderTime: !reminderPast && form.reminderOn && form.reminderTime ? form.reminderTime : null,
           timeStart: form.timeStart || null,
           timeEnd: form.timeEnd || null,
           notes: form.notes.trim(),
@@ -362,6 +362,17 @@ function TaskForm({
 
   const timeBlockBad = Boolean(
     form.timeStart && form.timeEnd && form.timeEnd < form.timeStart,
+  )
+  // A reminder cannot point at the past: same-day times at or before now
+  // count as past, and any earlier date does too.
+  const nowHM = (() => {
+    const n = new Date()
+    return `${pad2(n.getHours())}:${pad2(n.getMinutes())}`
+  })()
+  const reminderPast = Boolean(
+    form.dueDate &&
+    (form.dueDate < todayStr() ||
+      (form.dueDate === todayStr() && form.dueTime && form.dueTime <= nowHM)),
   )
 
   const off = disabled || busy
@@ -573,7 +584,7 @@ function TaskForm({
           <input
             type="checkbox"
             checked={form.reminderOn}
-            disabled={off || !form.dueDate}
+            disabled={off || !form.dueDate || reminderPast}
             onChange={(e) => set({ reminderOn: e.target.checked })}
           />
           <span className="track" aria-hidden="true" />
@@ -591,6 +602,9 @@ function TaskForm({
       </div>
       {!form.dueDate && (
         <p className="hint warn">{s.needDate}</p>
+      )}
+      {reminderPast && (
+        <p className="hint warn">{s.remindPast}</p>
       )}
       <p className="hint">{s.noPush}</p>
 
