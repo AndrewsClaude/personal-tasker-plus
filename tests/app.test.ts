@@ -252,6 +252,27 @@ test('time block end cannot be before start', async () => {
   expect(cleared.status).toBe(200)
 })
 
+test('a task with open subtasks cannot be marked done', async () => {
+  const parent = await call('/api/tasks', 'gail', 'POST', { title: 'Курс' })
+  const parentId = ((await parent.json()) as { task: { id: string } }).task.id
+  const sub = await call('/api/tasks', 'gail', 'POST', { title: 'Урок', parentId })
+  const subId = ((await sub.json()) as { task: { id: string } }).task.id
+  const blocked = await call(`/api/tasks/${parentId}`, 'gail', 'PATCH', {
+    title: 'Курс',
+    completed: true,
+  })
+  expect(blocked.status).toBe(400)
+  const doneSub = await call(`/api/tasks/${subId}`, 'gail', 'PATCH', {
+    completed: true,
+  })
+  expect(doneSub.status).toBe(200)
+  const doneParent = await call(`/api/tasks/${parentId}`, 'gail', 'PATCH', {
+    title: 'Курс',
+    completed: true,
+  })
+  expect(doneParent.status).toBe(200)
+})
+
 test('minimal PATCH keeps fields it was not asked to change', async () => {
   const parent = await call('/api/tasks', 'dave', 'POST', {
     title: 'Родитель',

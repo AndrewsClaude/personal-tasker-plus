@@ -429,6 +429,16 @@ export function createApp(authenticate: Authenticate = currentUser) {
           time_end: string | null
         }>()
       if (!existing) return c.json({ error: msg(c, 'notFound') }, 404)
+      // Done means all subtasks are done: completing past open ones is refused.
+      if (input.completed === true) {
+        const open = await db
+          .prepare(
+            'SELECT id FROM tasks WHERE parent_id = ? AND owner_sub = ? AND completed = 0 LIMIT 1',
+          )
+          .bind(id, owner)
+          .first()
+        if (open) return c.json({ error: msg(c, 'badSubOpen') }, 400)
+      }
       // Partial update: absent fields keep their values, explicit null clears.
       const completed =
         input.completed === undefined

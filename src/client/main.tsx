@@ -780,6 +780,7 @@ function TaskCard({
   subtasks,
   today,
   lang,
+  notify,
   onChanged,
   onDeleted,
   onAddSub,
@@ -788,6 +789,7 @@ function TaskCard({
   subtasks: Task[]
   today: string
   lang: Lang
+  notify: (text: string) => void
   onChanged: (t: Task) => void
   onDeleted: (root: Task, related: Task[]) => void
   onAddSub: (parent: Task, title: string) => Promise<void>
@@ -897,7 +899,14 @@ function TaskCard({
           className="checkbox"
           aria-label={task.completed ? s.reopen : s.markDone}
           disabled={busy}
-          onClick={() => void patch({ completed: !task.completed })}
+          onClick={() => {
+            // Done means every subtask is done: block, don't silently allow.
+            if (!task.completed && subtasks.some((x) => !x.completed)) {
+              notify(s.subOpenBlock)
+              return
+            }
+            void patch({ completed: !task.completed })
+          }}
         >
           {task.completed ? '✓' : ''}
         </button>
@@ -1050,7 +1059,13 @@ function TaskCard({
                       method: 'PATCH',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ title: sub.title, completed: !sub.completed, parentId: sub.parentId }),
-                    }).then(({ task: u }) => onChanged(u))
+                    }).then(({ task: u }) => {
+                      onChanged(u)
+                      // An unchecked subtask reopens its parent: a done task
+                      // cannot have open subtasks.
+                      if (!u.completed && task.completed)
+                        void patch({ completed: false })
+                    })
                   }
                 >
                   {sub.completed ? '✓' : ''}
@@ -2292,6 +2307,22 @@ function App() {
       body: JSON.stringify({ title, kind: parent.kind, parentId: parent.id }),
     })
     upsert(task)
+    // A new subtask reopens its parent: done tasks have no open subtasks.
+    if (parent.completed) {
+      const { task: reopened } = await request<{ task: Task }>(
+        `/api/tasks/${parent.id}`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: parent.title,
+            completed: false,
+            parentId: parent.parentId,
+          }),
+        },
+      )
+      upsert(reopened)
+    }
   }
   function saveTemplate(t: Template) {
     setTemplates((prev) => {
@@ -2738,6 +2769,7 @@ function App() {
                   subtasks={subsOf.get(t.id) ?? []}
                   today={today}
                   lang={lang}
+                  notify={pushToast}
                   onChanged={upsert}
                   onDeleted={removeCascade}
                   onAddSub={addSub}
@@ -2773,6 +2805,7 @@ function App() {
                     subtasks={subsOf.get(t.id) ?? []}
                     today={today}
                     lang={lang}
+                    notify={pushToast}
                     onChanged={upsert}
                     onDeleted={removeCascade}
                     onAddSub={addSub}
