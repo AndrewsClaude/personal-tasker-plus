@@ -667,9 +667,14 @@ function TaskForm({
           {s.focusReset}
         </button>
         {templateMode ? (
-          <button type="button" disabled={off || !tmplName.trim()} onClick={saveTemplateMode}>
-            {s.toTemplate}
-          </button>
+          <>
+            <button type="button" className="quiet" disabled={off} onClick={() => onTemplateSaved?.()}>
+              {s.cancel}
+            </button>
+            <button type="button" disabled={off || !tmplName.trim()} onClick={saveTemplateMode}>
+              {s.toTemplate}
+            </button>
+          </>
         ) : (
           <button disabled={off || !form.title.trim()}>{busy ? s.saving : s.create}</button>
         )}
