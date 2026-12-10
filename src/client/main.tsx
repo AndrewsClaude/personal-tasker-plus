@@ -1124,18 +1124,29 @@ function MonthCalendar({
   const [cursor, setCursor] = useState(() => selected.slice(0, 7))
   const [weeks2, setWeeks2] = useState(false)
   const today = todayStr()
+  // Calendar dots follow task priority: low = green, medium = yellow,
+  // high = red, none set = hollow with a green outline. When every task
+  // of the day is done, all dots turn gray.
   const byDate = useMemo(() => {
-    const map = new Map<string, { overdue: boolean; important: boolean; other: boolean }>()
+    const map = new Map<string, { dots: string[]; allDone: boolean }>()
+    const tasksOn = (date: string) => tasks.filter((t) => !t.parentId && t.dueDate === date)
     for (const t of tasks) {
       if (!t.dueDate || t.parentId) continue
-      const cur = map.get(t.dueDate) ?? { overdue: false, important: false, other: false }
-      if (isOverdue(t, today)) cur.overdue = true
-      else if (t.important) cur.important = true
-      else cur.other = true
-      map.set(t.dueDate, cur)
+      if (map.has(t.dueDate)) continue
+      const day = tasksOn(t.dueDate)
+      const prios = new Set(day.map((x) => x.priority ?? 'none'))
+      const order: Priority[] = ['high', 'medium', 'low']
+      const dots = [
+        ...order.filter((p) => prios.has(p)).map((p) => `dot p-${p}`),
+        ...(prios.has('none') ? ['dot p-none'] : []),
+      ]
+      map.set(t.dueDate, {
+        dots,
+        allDone: day.length > 0 && day.every((x) => x.completed),
+      })
     }
     return map
-  }, [tasks, today])
+  }, [tasks])
 
   const [year, month] = cursor.split('-').map(Number)
   let cells: (string | null)[]
@@ -1201,14 +1212,17 @@ function MonthCalendar({
           date ? (
             <button
               key={`${date}-${i}`}
-              className={`day${date === selected ? ' selected' : ''}${date === today ? ' today' : ''}`}
+              className={`day${date === selected ? ' selected' : ''}${date === today ? ' today' : ''}${byDate.get(date)?.allDone ? ' alldone' : ''}`}
               onClick={() => { onSelect(date); setCursor(date.slice(0, 7)) }}
             >
               <span>{Number(date.slice(8))}</span>
               <span className="dots">
-                {byDate.get(date)?.overdue && <span className="dot late" />}
-                {byDate.get(date)?.important && <span className="dot imp" />}
-                {byDate.get(date)?.other && <span className="dot" />}
+                {(byDate.get(date)?.dots ?? []).map((cls) => (
+                  <span
+                    key={cls}
+                    className={`${cls}${byDate.get(date)?.allDone ? ' done' : ''}`}
+                  />
+                ))}
               </span>
             </button>
           ) : (

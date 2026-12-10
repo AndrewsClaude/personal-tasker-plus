@@ -109,9 +109,12 @@ ul.tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-directio
 .cal-week { font-size: 11px; color: #8a9384; text-align: center; margin-bottom: 4px; }
 .day { aspect-ratio: 1; border-radius: 12px; border: 1px solid transparent; background: #f6f7f0; color: inherit; font-size: 13px; position: relative; padding: 0; min-height: 0; font-weight: 600; display: flex; align-items: center; justify-content: center; }
 .day.today { border-color: #2f4a38; }
+/* A day with every task done gets a soft green wash (not on the
+   selected day, which keeps its focus style). */
+.day.alldone:not(.selected) { background: #e2f2e7; border-color: #bfe0cc; }
+html[data-theme='glass'] .day.alldone:not(.selected) { background: rgba(63,165,92,.30); border-color: rgba(126,224,160,.55); }
 .day.selected { background: #2f4a38; color: #fff; }
-.day .dot { position: absolute; bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: #7a9b7e; }
-.day .dot.imp { bottom: 12px; background: #d9a441; }
+.day .dot { width: 6px; height: 6px; border-radius: 50%; background: #7a9b7e; flex-shrink: 0; }
 .empty { text-align: center; color: #879080; padding: 28px 8px; }
 .empty > span { font-size: 30px; }
 .empty h3 { color: #58634f; margin: 8px 0 4px; }
@@ -273,8 +276,13 @@ html[data-theme='glass'] .dash .metric-overdue { background-image: linear-gradie
 .sel-date { font-weight: 700; text-transform: capitalize; }
 .sel-count { background: #eef0e6; border-radius: 999px; padding: 4px 12px; font-size: 12px; color: #5c6658; }
 .cal-toggle { margin-bottom: 8px; }
-.day .dots { position: absolute; bottom: 4px; display: flex; gap: 2px; }
-.day .dot.late { background: #d64545; }
+.day .dots { position: absolute; bottom: 4px; left: 0; right: 0; display: flex; gap: 3px; justify-content: center; }
+.day .dot { width: 6px; height: 6px; border-radius: 50%; }
+.day .dot.p-low { background: #2e9e5b; }
+.day .dot.p-medium { background: #d9a441; }
+.day .dot.p-high { background: #d64545; }
+.day .dot.p-none { background: transparent; border: 1.5px solid #2e9e5b; }
+.day .dot.done { background: #9aa0a6; border-color: #9aa0a6; }
 .settings { display: flex; flex-direction: column; gap: 0; }
 .feat-title { margin: 14px 0 6px; font-size: 16px; }
 section > .feat-title:first-child { margin-top: 0; }
