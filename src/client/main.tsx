@@ -1738,7 +1738,7 @@ function FinanceTab({ lang, enabled, online, notify }: {
           </button>
         </div>
       </div>
-      <form className="card form" onSubmit={submit}>
+      <form className="card form" id="fin-add" onSubmit={submit}>
         <h3 className="form-sec">{s.finAdd} · {currency}</h3>
         <div className="form-grid">
           <label>
@@ -2302,6 +2302,26 @@ function App() {
     }, 80)
   }
 
+    // Quick action: open Finance at the top, then glide down to the entry form.
+  // The form sits below async content (charts, goals), so scroll twice:
+  // once when the tab mounts, once more after the layout settles — but
+  // never yank the page if the user already scrolled elsewhere by hand.
+  function goFinanceAdd() {
+    setTab('finance')
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const scrollToForm = (corrective: boolean) => {
+      const el = document.getElementById('fin-add')
+      if (!el) return
+      if (corrective) {
+        const top = el.getBoundingClientRect().top
+        if (top < 0 || top < window.innerHeight * 0.5) return
+      }
+      el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' })
+    }
+    window.setTimeout(() => scrollToForm(false), 150)
+    window.setTimeout(() => scrollToForm(true), 900)
+  }
+
   /* ----- derived ----- */
   const tasksTab = useMemo(
     () =>
@@ -2482,7 +2502,7 @@ function App() {
             <button onClick={() => setTab('tasks')}><span>+</span>{s.qTask}</button>
             <button onClick={() => { setFeature('focus'); setTab('settings') }}><span>◎</span>{s.qFocus}</button>
             <button onClick={() => setHomeTemplates((v) => !v)}><span>▦</span>{s.qTemplates}</button>
-            <button onClick={() => setTab('planner')}><span>📅</span>{s.qCalendar}</button>
+            <button onClick={() => goFinanceAdd()}><span>+⁄−</span>{s.qFinAdd}</button>
           </div>
 
           {homeTemplates && (
