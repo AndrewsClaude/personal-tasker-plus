@@ -10,7 +10,7 @@ push reminders that arrive even when the app is closed.
 ## Features
 
 - **Home** — dashboard: metrics, quick actions, completion rate,
-  streaks and achievements, task templates.
+  streaks, task templates.
 - **Tasker** — tasks, goals, events and day-tasks with due dates,
   priorities, effort, categories, tags and markdown notes; subtasks,
   filters and search; optimistic delete with a 5-second Undo window.
