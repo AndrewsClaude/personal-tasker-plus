@@ -1930,7 +1930,17 @@ function App() {
     ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
     window.setTimeout(() => ref.current?.focus({ preventScroll: true }), 120)
   }
-  const [feature, setFeature] = useState<'focus' | 'streaks' | null>(null)
+  const [feature, setFeature] = useState<'streaks' | null>(null)
+  // Focus timer lives on Home now: a modal panel, not a Settings section.
+  const [focusOpen, setFocusOpen] = useState(false)
+  useEffect(() => {
+    if (!focusOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFocusOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [focusOpen])
   const [tplMode, setTplMode] = useState(false)
   const [appliedTemplate, setAppliedTemplate] = useState<FormState | null>(null)
   const [formKey, setFormKey] = useState(0)
@@ -2500,11 +2510,31 @@ function App() {
           <h3 className="form-sec">⚡ {s.quickT}</h3>
           <div className="quick">
             <button onClick={() => setTab('tasks')}><span>+</span>{s.qTask}</button>
-            <button onClick={() => { setFeature('focus'); setTab('settings') }}><span>◎</span>{s.qFocus}</button>
+            <button onClick={() => setFocusOpen(true)}><span>◎</span>{s.qFocus}</button>
             <button onClick={() => setHomeTemplates((v) => !v)}><span>▦</span>{s.qTemplates}</button>
             <button onClick={() => goFinanceAdd()}><span>+⁄−</span>{s.qFinAdd}</button>
           </div>
 
+          {focusOpen && (
+            <div className="modal-backdrop" onClick={() => setFocusOpen(false)}>
+              <div
+                className="card modal"
+                role="dialog"
+                aria-modal="true"
+                aria-label={s.fFocus}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="modal-head">
+                  <strong>◎ {s.fFocus}</strong>
+                  <button className="quiet small" onClick={() => setFocusOpen(false)}>
+                    {s.focusClose}
+                  </button>
+                </div>
+                <p className="hint">{s.fFocusD}</p>
+                <FocusTimer lang={lang} onDone={() => pushToast(s.focusDone)} />
+              </div>
+            </div>
+          )}
           {homeTemplates && (
             <div className="card">
               <h3 className="form-sec">▦ {s.fTmpl}</h3>
@@ -2801,22 +2831,6 @@ function App() {
 
           <section aria-label={s.features}>
             <h3 className="feat-title">{s.features}</h3>
-
-            <div className="feat">
-              <button className="feat-head" onClick={() => setFeature(feature === 'focus' ? null : 'focus')}>
-                <span className="feat-icon">◎</span>
-                <span className="feat-text">
-                  <strong>{s.fFocus}</strong>
-                  <small>{s.fFocusD}</small>
-                </span>
-                <span>{feature === 'focus' ? '▲' : '›'}</span>
-              </button>
-              {feature === 'focus' && (
-                <div className="feat-body">
-                  <FocusTimer lang={lang} onDone={() => pushToast(s.focusDone)} />
-                </div>
-              )}
-            </div>
 
             <div className="feat">
               <button className="feat-head" onClick={() => setFeature(feature === 'streaks' ? null : 'streaks')}>

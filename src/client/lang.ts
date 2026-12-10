@@ -217,6 +217,7 @@ const ru = {
   focusStart: 'Старт',
   focusPause: 'Пауза',
   focusReset: 'Сброс',
+  focusClose: 'Закрыть',
   focusDone: 'Готово! Так держать 🎉',
   min: 'мин',
   kind: {
@@ -484,6 +485,7 @@ const en: Strings = {
   focusStart: 'Start',
   focusPause: 'Pause',
   focusReset: 'Reset',
+  focusClose: 'Close',
   focusDone: 'Done! Keep it up 🎉',
   min: 'min',
   kind: {
