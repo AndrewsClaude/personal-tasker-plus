@@ -223,6 +223,35 @@ test('rich tasker fields persist, validate and track completion time', async () 
   }
 })
 
+test('time block end cannot be before start', async () => {
+  const badPost = await call('/api/tasks', 'erin', 'POST', {
+    title: 'Встреча',
+    timeStart: '19:00',
+    timeEnd: '18:00',
+  })
+  expect(badPost.status).toBe(400)
+  const ok = await call('/api/tasks', 'erin', 'POST', {
+    title: 'Встреча',
+    timeStart: '18:00',
+    timeEnd: '19:00',
+  })
+  expect(ok.status).toBe(201)
+  const id = ((await ok.json()) as { task: { id: string } }).task.id
+  // PATCH that would move the start past the stored end is rejected too.
+  const badPatch = await call(`/api/tasks/${id}`, 'erin', 'PATCH', {
+    title: 'Встреча',
+    timeStart: '20:00',
+  })
+  expect(badPatch.status).toBe(400)
+  // Clearing both ends is fine.
+  const cleared = await call(`/api/tasks/${id}`, 'erin', 'PATCH', {
+    title: 'Встреча',
+    timeStart: null,
+    timeEnd: null,
+  })
+  expect(cleared.status).toBe(200)
+})
+
 test('minimal PATCH keeps fields it was not asked to change', async () => {
   const parent = await call('/api/tasks', 'dave', 'POST', {
     title: 'Родитель',

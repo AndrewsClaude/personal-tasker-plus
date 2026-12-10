@@ -319,6 +319,10 @@ function TaskForm({
     e.preventDefault()
     if (templateMode) return
     if (!form.title.trim() || busy) return
+    if (timeBlockBad) {
+      setError(s.timeOrderBad)
+      return
+    }
     setBusy(true)
     setError('')
     try {
@@ -355,6 +359,10 @@ function TaskForm({
       setBusy(false)
     }
   }
+
+  const timeBlockBad = Boolean(
+    form.timeStart && form.timeEnd && form.timeEnd < form.timeStart,
+  )
 
   const off = disabled || busy
   return (
@@ -603,11 +611,15 @@ function TaskForm({
           <input
             type="time"
             value={form.timeEnd}
+            min={form.timeStart || undefined}
             disabled={off}
             onChange={(e) => set({ timeEnd: e.target.value })}
           />
         </label>
       </div>
+      {timeBlockBad && (
+        <p role="alert" className="error">{s.timeOrderBad}</p>
+      )}
 
       <h3 className="form-sec">{s.secEffort}</h3>
       <p className="hint">{s.effortHint}</p>
@@ -676,7 +688,7 @@ function TaskForm({
             </button>
           </>
         ) : (
-          <button disabled={off || !form.title.trim()}>{busy ? s.saving : s.create}</button>
+          <button disabled={off || !form.title.trim() || timeBlockBad}>{busy ? s.saving : s.create}</button>
         )}
       </div>
     </form>
@@ -783,8 +795,10 @@ function TaskCard({
   const [timeStart, setTimeStart] = useState(task.timeStart ?? '')
   const [timeEnd, setTimeEnd] = useState(task.timeEnd ?? '')
   const [notes, setNotes] = useState(task.notes)
+  const [editError, setEditError] = useState('')
 
   function resetEdit() {
+    setEditError('')
     setTitle(task.title)
     setDescription(task.description)
     setDueDate(task.dueDate ?? '')
@@ -837,6 +851,10 @@ function TaskCard({
 
   async function saveEdit(e: React.FormEvent) {
     e.preventDefault()
+    if (timeStart && timeEnd && timeEnd < timeStart) {
+      setEditError(s.timeOrderBad)
+      return
+    }
     await patch({
       title: title.trim() || task.title,
       description: description.trim(),
@@ -906,9 +924,15 @@ function TaskCard({
               <div className="edit-grid">
                 <input type="time" value={reminderTime} aria-label={s.reminderAria} onChange={(e) => setReminderTime(e.target.value)} />
                 <input type="time" value={timeStart} aria-label={s.blockStart} onChange={(e) => setTimeStart(e.target.value)} />
-                <input type="time" value={timeEnd} aria-label={s.blockEnd} onChange={(e) => setTimeEnd(e.target.value)} />
+                <input type="time" value={timeEnd} aria-label={s.blockEnd} min={timeStart || undefined} onChange={(e) => setTimeEnd(e.target.value)} />
               </div>
               <textarea value={notes} maxLength={5000} placeholder={s.notesEditPh} onChange={(e) => setNotes(e.target.value)} />
+              {timeStart && timeEnd && timeEnd < timeStart && (
+                <p role="alert" className="error">{s.timeOrderBad}</p>
+              )}
+              {editError && (
+                <p role="alert" className="error">{editError}</p>
+              )}
               <div className="edit-actions">
                 <button type="submit" disabled={busy}>{s.save}</button>
                 <button type="button" className="quiet" onClick={() => { resetEdit(); setEditing(false) }}>

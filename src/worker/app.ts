@@ -343,6 +343,15 @@ export function createApp(authenticate: Authenticate = currentUser) {
       )
         return c.json({ error: msg(c, 'badTime') }, 400)
     }
+    // A block cannot end before it starts. '' means "unset", like null.
+    const timePair = (start: unknown, end: unknown) =>
+      typeof start === 'string' &&
+      start !== '' &&
+      typeof end === 'string' &&
+      end !== '' &&
+      end < start
+    if (timePair(input.timeStart, input.timeEnd))
+      return c.json({ error: msg(c, 'badTimeOrder') }, 400)
 
     const title =
       typeof input.title === 'string' ? input.title.trim() : undefined
@@ -452,6 +461,14 @@ export function createApp(authenticate: Authenticate = currentUser) {
         input.parentId === undefined
           ? existing.parent_id
           : ((input.parentId ?? null) as string | null)
+      // PATCH may move only one side: compare against the stored other half.
+      if (
+        timePair(
+          input.timeStart === undefined ? existing.time_start : timeStart,
+          input.timeEnd === undefined ? existing.time_end : timeEnd,
+        )
+      )
+        return c.json({ error: msg(c, 'badTimeOrder') }, 400)
       const row = await db
         .prepare(
           `UPDATE tasks SET
